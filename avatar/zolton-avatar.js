@@ -675,6 +675,8 @@ new GLTFLoader().load(BASE+'zolton.json',(gltf)=>{
   // ---- animations ----
   // rest pose snapshot: every frame starts from this, so the additive look/sway offsets never pile up
   model.traverse(o=>{ if(o.isBone) restPose.push([o,o.quaternion.clone(),o.position.clone()]); });
+  root.updateMatrixWorld(true); { const rq=new THREE.Quaternion(); root.getWorldQuaternion(rq); rq.invert();
+    for(const S of ['Left','Right']){ const f=bones['mixamorig'+S+'Foot']; if(f){ const q=new THREE.Quaternion(); f.getWorldQuaternion(q); FOOT_REST[S]=rq.clone().multiply(q).invert(); } } }
   mixer=new THREE.AnimationMixer(model);
   const UPPER=/Spine1|Spine2|Neck|Head|Shoulder|Arm|Hand/;
   const strip=(clip)=>{clip.tracks=clip.tracks.filter(t=>!t.name.startsWith('ScarfTail'));return clip;};
@@ -786,12 +788,13 @@ function aimBone(bone,child,dir,w){
   bone.quaternion.premultiply(inv.multiply(_wq).multiply(_pq)); bone.updateMatrixWorld(true);
 }
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
-const LEG={topThighY:-0.02,topShinY:0.13,topShinZ:-0.26,botShinY:-0.13,botShinZ:-0.5};
 const POSE_SPINE=[['mixamorigSpine','mixamorigSpine1',V(0,1,0.02),0.7],['mixamorigSpine1','mixamorigSpine2',V(0,1,0.03),0.7],['mixamorigSpine2','mixamorigNeck',V(0,1,0.06),0.7]];
-const POSE_TOP=[ // right leg: folds first and rides on top (knee a little higher, shin lifted over the left shin)
-  ['mixamorigRightUpLeg','mixamorigRightLeg',V(-0.69,LEG.topThighY,0.72),1],['mixamorigRightLeg','mixamorigRightFoot',V(0.9,LEG.topShinY,LEG.topShinZ),1],['mixamorigRightFoot','mixamorigRightToeBase',V(0.82,0.2,0.53),1]];
-const POSE_BOT=[ // left leg: tucks in underneath
-  ['mixamorigLeftUpLeg','mixamorigLeftLeg',V(0.71,-0.16,0.69),1],['mixamorigLeftLeg','mixamorigLeftFoot',V(-0.9,LEG.botShinY,LEG.botShinZ),1],['mixamorigLeftFoot','mixamorigLeftToeBase',V(-0.86,0.06,0.5),1]];
+const POSE_TOP=[ // right leg on top: knee out and a little below the hip, shin crosses low in front of the left one, foot tucked under the left knee (toe peeks out)
+  ['mixamorigRightUpLeg','mixamorigRightLeg',V(-0.5,-0.14,0.85),1],['mixamorigRightLeg','mixamorigRightFoot',V(0.997,-0.016,-0.069),1],['mixamorigRightFoot','mixamorigRightToeBase',V(0.85,-0.3,0.0),1]];
+const POSE_BOT=[ // left leg underneath: shin runs back under the right one, foot tucked under the right knee (toe peeks out)
+  ['mixamorigLeftUpLeg','mixamorigLeftLeg',V(0.5,-0.2,0.84),1],['mixamorigLeftLeg','mixamorigLeftFoot',V(-0.943,-0.05,-0.33),1],['mixamorigLeftFoot','mixamorigLeftToeBase',V(-0.78,-0.18,0.6),1]];
+// the feet lie on their outer edges with the soles turned back towards him (aiming alone left the top sole facing the viewer)
+const SOLE_TOP=V(0,0.4,-1), SOLE_BOT=V(0.2,0.5,-1);
 const POSE_LEGS=[...POSE_SPINE,...POSE_TOP,...POSE_BOT];
 const POSE_ARMS=[
   ['mixamorigLeftArm','mixamorigLeftForeArm',V(0.34,-0.9,0.26),1],['mixamorigLeftForeArm','mixamorigLeftHand',V(0.42,-0.36,0.83),1],['mixamorigLeftHand','mixamorigLeftHandMiddle1',V(0.55,-0.25,0.8),1],
@@ -823,6 +826,15 @@ function mudra(side,w){ const S=side==='L'?'Left':'Right', B=n=>bones['mixamorig
   for(const k of [2,3]){ const b=B('Thumb'+k), c=B('Thumb'+(k+1)); if(b&&c){ tipI.getWorldPosition(_p2); aimBoneAt(b,c,meet,w*0.8);} }
 }
 let PALM_SIGN=1;
+// roll a foot about its own axis so its sole (straight down in the rest pose) faces 'hint' (his frame)
+const FOOT_REST={};
+function footRoll(S,hint,w){ const f=bones['mixamorig'+S+'Foot'], t=bones['mixamorig'+S+'ToeBase']; if(!f||!t||!FOOT_REST[S]||w<=0.001) return;
+  root.getWorldQuaternion(_rq); const q=new THREE.Quaternion(); f.getWorldQuaternion(q);
+  const sole=new THREE.Vector3(0,-1,0).applyQuaternion(_rq.clone().invert().multiply(q).multiply(FOOT_REST[S])).applyQuaternion(_rq);
+  f.getWorldPosition(_p1); t.getWorldPosition(_p2); const ax=_p2.sub(_p1).normalize(), want=hint.clone().normalize().applyQuaternion(_rq);
+  const ps=sole.sub(ax.clone().multiplyScalar(sole.dot(ax))).normalize(), pt=want.sub(ax.clone().multiplyScalar(want.dot(ax))).normalize();
+  let ang=Math.acos(Math.max(-1,Math.min(1,ps.dot(pt)))); if(ps.clone().cross(pt).dot(ax)<0) ang=-ang;
+  _tq.setFromAxisAngle(ax,ang*w); f.parent.getWorldQuaternion(_pq); const inv=_pq.clone().invert(); f.quaternion.premultiply(inv.multiply(_tq).multiply(_pq)); f.updateMatrixWorld(true); }
 
 const frameHooks=[];
 let onScreen=true, lastDraw=0, slowT=0, emaDt=1/60;
@@ -882,7 +894,7 @@ function frame(){
     // seated: legs and hips ignore the hover animation entirely (blend back to the still rest pose), so the folded legs and feet stay locked
     if(state.poseW>0.002){ for(const [b,q,pp] of restPose){ if(/Hips|UpLeg|Leg$|Foot|Toe/.test(b.name)){ b.quaternion.slerp(q,Math.min(1,state.poseW*1.2)); if(/Hips/.test(b.name)) b.position.lerp(pp,Math.min(1,state.poseW*1.2)); } } root.updateMatrixWorld(true); }
     if(state.poseW>0.002){ const sm=t=>t<=0?0:t>=1?1:t*t*(3-2*t); const pw=state.poseW;
-      applyPose(POSE_SPINE,pw); applyPose(POSE_TOP,sm(pw*1.8)); applyPose(POSE_BOT,sm(pw*1.8-0.65)); const aw=Math.min(state.poseW,state.armW); applyPose(POSE_ARMS,aw); if(aw>0.01){ mudra('L',aw); mudra('R',aw);} }
+      applyPose(POSE_SPINE,pw); applyPose(POSE_TOP,sm(pw*1.8)); applyPose(POSE_BOT,sm(pw*1.8-0.65)); footRoll('Right',SOLE_TOP,sm(pw*1.8)); footRoll('Left',SOLE_BOT,sm(pw*1.8-0.65)); const aw=Math.min(state.poseW,state.armW); applyPose(POSE_ARMS,aw); if(aw>0.01){ mudra('L',aw); mudra('R',aw);} }
 
     // intro sequencer
     if(state.intro){ if(state.introStep==='fly'&&state.mode==='hover'){ state.introStep='await'; setStatus('intro: waiting for a scroll'); }
