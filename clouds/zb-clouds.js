@@ -156,7 +156,7 @@
     var img = L.img = new Image(); img.alt = ''; img.decoding = 'async';
     img.onload = function () { L.imgReady = true; seaPaint(); };
     img.src = base + '.webp';
-    sea.strip.insertBefore(img, sea.solid);
+    sea.strip.insertBefore(img, sea.near);
     if (!seaStill) {
       L.start = function () {
         if (L.video) return;
@@ -165,7 +165,7 @@
         v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('disablepictureinpicture', ''); v.setAttribute('tabindex', '-1');
         v.innerHTML = vsrc(base);
         v.addEventListener('playing', function () { L.playing = true; seaPaint(); });
-        sea.strip.insertBefore(v, sea.solid);
+        sea.strip.insertBefore(v, sea.near);
         seaFrame();
       };
       var go = function () { setTimeout(L.start, 600); };
@@ -188,7 +188,9 @@
   function seaInit() {
     var c = sea.canvas = document.createElement('div'); c.className = 'zbs-sea'; c.setAttribute('aria-hidden', 'true');
     c.innerHTML = '<div class="zbs-strip"><div class="zbs-near"></div><div class="zbs-solid"></div></div><div class="zbs-under"></div>';
-    sea.strip = c.firstChild; sea.under = c.lastChild; sea.solid = sea.strip.querySelector('.zbs-solid');
+    // the loop goes under .zbs-near, so its bottom melts into the page colour; it used to sit on top, which left a hard line
+    // where the loop ends (most visible at night)
+    sea.strip = c.firstChild; sea.under = c.lastChild; sea.solid = sea.strip.querySelector('.zbs-solid'); sea.near = sea.strip.querySelector('.zbs-near');
     seaMode();
     new MutationObserver(seaMode).observe(html, { attributes: true, attributeFilter: ['data-mode'] });
     document.addEventListener('visibilitychange', seaFrame);

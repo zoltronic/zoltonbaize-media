@@ -789,11 +789,12 @@ function aimBone(bone,child,dir,w){
 }
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const POSE_SPINE=[['mixamorigSpine','mixamorigSpine1',V(0,1,0.02),0.7],['mixamorigSpine1','mixamorigSpine2',V(0,1,0.03),0.7],['mixamorigSpine2','mixamorigNeck',V(0,1,0.06),0.7]];
-const POSE_TOP=[ // right leg on top: knee out and a little below the hip, shin crosses low in front of the left one, foot tucked under the left knee (toe peeks out)
-  ['mixamorigRightUpLeg','mixamorigRightLeg',V(-0.5,-0.14,0.85),1],['mixamorigRightLeg','mixamorigRightFoot',V(0.997,-0.016,-0.069),1],['mixamorigRightFoot','mixamorigRightToeBase',V(0.85,-0.3,0.0),1]];
-const POSE_BOT=[ // left leg underneath: shin runs back under the right one, foot tucked under the right knee (toe peeks out)
-  ['mixamorigLeftUpLeg','mixamorigLeftLeg',V(0.5,-0.2,0.84),1],['mixamorigLeftLeg','mixamorigLeftFoot',V(-0.943,-0.05,-0.33),1],['mixamorigLeftFoot','mixamorigLeftToeBase',V(-0.78,-0.18,0.6),1]];
-// the feet lie on their outer edges with the soles turned back towards him (aiming alone left the top sole facing the viewer)
+const POSE_TOP=[ // right leg on top: knee up a little, shin slants down across the front, boot lies under the left knee
+  ['mixamorigRightUpLeg','mixamorigRightLeg',V(-0.5,0.12,0.86),1],['mixamorigRightLeg','mixamorigRightFoot',V(0.934,-0.355,-0.059),1],['mixamorigRightFoot','mixamorigRightToeBase',V(0.9,-0.12,0.1),1]];
+const POSE_BOT=[ // left leg underneath: shin runs back behind the right one, boot comes forward under the right knee
+  ['mixamorigLeftUpLeg','mixamorigLeftLeg',V(0.5,0.08,0.86),1],['mixamorigLeftLeg','mixamorigLeftFoot',V(-0.86,-0.33,-0.38),1],['mixamorigLeftFoot','mixamorigLeftToeBase',V(-0.75,-0.2,0.6),1]];
+// knees sit high enough that both boots rest below them, clear of the trouser legs (tucked in, they disappeared into the knees);
+// the feet lie on their outer edges with the soles turned back towards him
 const SOLE_TOP=V(0,0.4,-1), SOLE_BOT=V(0.2,0.5,-1);
 const POSE_LEGS=[...POSE_SPINE,...POSE_TOP,...POSE_BOT];
 const POSE_ARMS=[
