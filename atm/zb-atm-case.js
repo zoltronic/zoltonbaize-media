@@ -313,7 +313,9 @@
       ['With the hand, February 2025', [['comp-1', 'Cash, both hands'], ['comp-2', 'Check, both hands']]],
       ['Insert drafts', [['cash-draft-1', 'Insert cash, draft 1'], ['cash-draft-3', 'Insert cash, draft 3'], ['check-draft-1', 'Insert check, draft 1'], ['check-draft-3', 'Insert check, draft 3'], ['mixed-draft-1', 'Insert cash + check, draft 1'], ['mixed-draft-3', 'Insert cash + check, draft 3']]],
       ['Take back a check: four iterations', [['remove-check-it1', 'Iteration 1'], ['remove-check-it2', 'Iteration 2'], ['remove-check-it3', 'Iteration 3'], ['remove-check-it4', 'Iteration 4']]]] },
-    tap: { t: 'Cutting-room floor: tap to pay', s: 'The card tap as a timed motion draft, and the final GIF export before it was rebuilt as Lottie.', g: [
+    tap: { t: 'Cutting-room floor: tap to pay', s: 'The key frames I drew first, two Lottie tests that didn\u2019t make it, the card tap as a timed motion draft, and the final GIF export before it was rebuilt as Lottie.', g: [
+      ['Key frames, drawn first', [['tap-board-card', 'Card: reach, touch, lights fill in'], ['tap-board-phone', 'Phone: reach, touch, check mark']]],
+      ['Lottie tests', [['tap-lottie-test', 'Test: a green card'], ['tap-lottie-phone', 'Test: a lighter reader']]],
       ['Drafts and exports', [['tap-draft-card', 'Card tap, motion draft with timing'], ['tap-final-gif', 'Final GIF export, 984 × 487']]]] }
   };
   function openExplore(key, from) {
