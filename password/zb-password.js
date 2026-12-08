@@ -658,11 +658,182 @@
     for (let y = 40; y < 290; y += 28) g.fillRect(253, y, 6, 14);
     g.fillRect(bx - 11, by - 11, 22, 22);
   };
+  // ---- Egg hunt: which eggs count, hints for the ones not found yet, and what's been found in this browser ----
+  const HUNT = ['hired', 'hire', 'tps', 'pcload', 'mondays', 'hello', 'dark', 'coffee', 'robot', 'bsod', 'clippy', 'konami',
+    'apple', 'google', 'tesla', 'netflix', 'anthropic', 'oura', 'openart'];   // find all of these and the red stapler unlocks
+  const HINTS = {
+    hired: 'Tell me I got the job.', hire: 'Got root? Ask for Zolton the Linux way.', tps: 'Did you get the memo about the cover sheets?',
+    pcload: 'The office printer is showing a cryptic error. Read it to me.', mondays: 'Sounds like somebody’s got a case of… what day?',
+    hello: 'Every programmer’s first two words.', dark: 'Flip the lights.', coffee: 'I run on electricity. And one other thing.',
+    robot: 'Ask me what I really am.', bsod: 'Crash me. The bluer, the better.', clippy: 'An old office assistant made of bent wire.',
+    konami: '↑ ↑ ↓ ↓ ← → ← → … you know the rest.', apple: 'Think different. Think fruit.', google: 'Where would you go to look me up?',
+    tesla: 'An electric car with a ludicrous setting.', netflix: 'Name a streaming service. Ta-dum.', anthropic: 'Say the name of the company behind my brain.',
+    oura: 'A ring that knows how well you slept.', openart: 'An AI art studio. It might get me painting.',
+    stapler: 'The last one: think Office Space, think red, think office supplies.' };
+  const found = new Set(); let guessUntil = 0;
+  try { JSON.parse(localStorage.getItem('zbEggsFound') || '[]').forEach(id => found.add(id)); } catch (e) {}
+  const saveFound = () => { try { localStorage.setItem('zbEggsFound', JSON.stringify(Array.from(found))); } catch (e) {} };
+  function confettiRain(n, colors) {   // confetti dropping from the top of the screen
+    if (reduce) return; colors = colors || ['#5ff4ff', '#ff5cd6', '#ffe254', '#60ff96', '#ff9640', '#b080ff'];
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('i'); p.className = 'zb-drop';
+      p.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + 'vw;background:' + colors[i % colors.length] + ';--dx:' + ((Math.random() - 0.5) * 160 | 0) + 'px;--r:' + ((Math.random() * 900 - 450) | 0) + 'deg;animation-delay:' + (Math.random() * 700 | 0) + 'ms;animation-duration:' + (1800 + Math.random() * 1400 | 0) + 'ms';
+      document.body.appendChild(p); setTimeout(() => p.remove(), 4000);
+    }
+  }
+  function ludicrous(sec) {   // everything on the page runs fast for a moment
+    bus.ludicrousUntil = performance.now() / 1000 + sec;
+    if (reduce) return;
+    const anims = document.getAnimations ? document.getAnimations() : []; anims.forEach(a => { try { a.playbackRate = 4; } catch (e) {} });
+    document.documentElement.classList.add('zb-ludicrous');
+    setTimeout(() => { anims.forEach(a => { try { a.playbackRate = 1; } catch (e) {} }); document.documentElement.classList.remove('zb-ludicrous'); }, sec * 1000);
+  }
+  function blueScreen(ms) {   // a fake full-screen blue screen; any click or key ends it early
+    const o = document.createElement('div'); o.className = 'zb-bsod'; o.setAttribute('role', 'alert');
+    o.innerHTML = '<div class="zb-bsod-in"><div class="zb-bsod-face">:(</div><p>Zoltbot encountered a designer too good to ignore.</p><p class="zb-bsod-s">We’re just collecting his portfolio, and then we’ll restart for you.</p><p class="zb-bsod-p"><span>0</span>% complete</p><p class="zb-bsod-s">Stop code: DESIGNER_TOO_GOOD_TO_IGNORE</p></div>';
+    document.body.appendChild(o); const pct = o.querySelector('.zb-bsod-p span'), t0 = performance.now();
+    const tick = setInterval(() => { pct.textContent = Math.min(100, Math.round((performance.now() - t0) / (ms - 300) * 100)); }, 120);
+    const end = () => { clearInterval(tick); o.remove(); removeEventListener('keydown', end, true); };
+    o.addEventListener('click', end); addEventListener('keydown', end, true); setTimeout(end, ms);
+  }
+  function flickerTheme() {   // light/dark flips a few times, then settles back where it was
+    const T = window.zbTheme, de = document.documentElement, was = T ? T.isDark() : de.classList.contains('zb-night');
+    const set = v => { if (T) T.set(v); else de.classList.toggle('zb-night', v); };
+    [0, 260, 420, 760, 880, 1260, 1360].forEach((ms, i) => setTimeout(() => set(i % 2 ? was : !was), ms));
+    setTimeout(() => set(was), 1900);
+  }
+  // "OpenArt": his own portrait, one brushstroke at a time ([colour, width, points])
+  const PORTRAIT = [
+    ['#7fd8ff', 16, [[256, 40], [342, 62], [386, 140], [372, 226], [300, 280], [212, 280], [140, 226], [126, 140], [170, 62], [256, 40]]],
+    ['#7fd8ff', 10, [[256, 40], [256, 14]]], ['#ffe254', 18, [[256, 10], [258, 12]]],
+    ['#9fb6ff', 22, [[160, 116], [352, 116], [360, 202], [152, 202], [160, 116]]],
+    ['#5ff4ff', 20, [[204, 150], [222, 150]]], ['#5ff4ff', 20, [[290, 150], [308, 150]]],
+    ['#ff5cd6', 12, [[214, 240], [236, 254], [276, 254], [298, 240]]],
+    ['#ffffff', 6, [[420, 268], [436, 256], [444, 272], [460, 258], [470, 270]]] ];
+  function brush(g, color, w, pts, p) {   // a bristly stroke drawn up to fraction p of its length
+    const seg = []; let L = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+    const stop = L * p; g.strokeStyle = color; g.lineCap = 'round'; g.lineJoin = 'round';
+    [[0, 0, 1], [-w * 0.3, -w * 0.25, 0.55], [w * 0.3, w * 0.2, 0.55]].forEach(([ox, oy, a]) => {
+      g.globalAlpha = a; g.lineWidth = w * (a < 1 ? 0.45 : 1); g.beginPath(); g.moveTo(pts[0][0] + ox, pts[0][1] + oy); let acc = 0;
+      for (let i = 1; i < pts.length; i++) { const d = seg[i - 1]; if (acc + d >= stop) { const f = (stop - acc) / (d || 1); g.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f + ox, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f + oy); break; } g.lineTo(pts[i][0] + ox, pts[i][1] + oy); acc += d; }
+      g.stroke(); });
+    g.globalAlpha = 1;
+  }
   const EGGS = [
     { id: 'hire', re: /^sudo\s+hire\s+zolton$/, dur: 3.4, col: [80, 255, 120],
       face: (g, W, H, c, t, u) => { txt(g, 'ACCESS', 70, 116, MONO); if (u > 0.5) txt(g, 'GRANTED', 70, 206, MONO); if (Math.sin(t * 10) > 0) g.fillRect(420, 236, 30, 8); },
       move: (b, h, u) => { h.rotation.x += Math.sin(clamp01(u / 1.2) * Math.PI * 2) * 0.22; },
       run: x => { x.say('ACCESS GRANTED. Here’s how to reach Zolton:'); x.link('Email Zolton', 'mailto:' + MAIL()); x.say('Senior product designer, Bay Area.'); x.chips(['Send Zolton a message', 'Tell Zolton about the role']); } },
+    // ---- Egg hunt (2026-12): the eggs below count toward "Easter eggs" (the hint command); the red stapler unlocks once all are found.
+    { id: 'hints', re: /^(easter\s*eggs?|eggs?|hint|hints|give\s+me\s+a\s+hint|egg\s+hunt)$/, dur: 2.4, col: [255, 226, 84],
+      face: (g, W, H, c, t, u) => { const y = 168 + Math.abs(Math.sin(u * 5)) * -26; g.save(); g.translate(256, y); g.rotate(Math.sin(u * 7) * 0.18); g.beginPath(); g.ellipse(0, 0, 70, 92, 0, 0, 6.283); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 12; g.beginPath(); g.moveTo(-70, -4); for (let k = 0; k <= 7; k++) g.lineTo(-70 + k * 20, k % 2 ? 14 : -10); g.stroke(); g.restore(); },
+      run: x => {
+        const left = HUNT.filter(id => !found.has(id)), n = HUNT.length - left.length + (found.has('stapler') ? 1 : 0);
+        x.say('Egg hunt: you’ve found ' + n + ' of ' + (HUNT.length + 1) + '.');
+        if (!left.length && found.has('stapler')) { x.later(700, () => x.say('You found them all. Absolute legend. 🏆')); return; }
+        const id = left.length ? left[Math.floor(Math.random() * left.length)] : 'stapler';
+        x.later(700, () => { x.say('Hint: ' + HINTS[id]); guessUntil = performance.now() + 120000; }); } },
+    { id: 'hired', re: /^(you'?re|you\s+are|ur)\s+hired$/, dur: 4.6, col: [80, 255, 140],
+      face: (g, W, H, c, t, u) => {
+        if (u < 1.6 || (u < 3.8 && Math.sin(u * 14) < -0.2)) {   // big grin: happy ^ ^ eyes and a wide smile
+          g.lineWidth = 22; [-1, 1].forEach(s => { g.beginPath(); g.arc(256 + s * 112, 168, 46, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); });
+          g.beginPath(); g.moveTo(160, 220); g.quadraticCurveTo(256, 312, 352, 220); g.closePath(); g.fill(); return; }
+        txt(g, 'OFFER', 84, 112, MONO); txt(g, 'ACCEPTED', 76, 210, MONO); },
+      move: (b, h, u) => { b.position.y += Math.abs(Math.sin(u * 7)) * 0.08 * Math.max(0, 1 - u / 4.6); },
+      run: x => { x.later(1500, () => { confettiRain(90); bus.hopReq = true; }); x.later(1600, () => x.say('OFFER ACCEPTED! 🎉 I’ll tell Zolton to clear his calendar.')); x.later(2600, () => x.chips(['Send Zolton a message', 'Tell Zolton about the role'])); } },
+    { id: 'tps', re: /\btps\s+reports?\b/, dur: 4,
+      face: (g, W, H, c, t, u) => {   // a report, then a fresh cover sheet slides down over it
+        g.lineWidth = 10; g.strokeRect(156, 40, 200, 250); for (let k = 0; k < 6; k++) g.fillRect(186, 150 + k * 22, 140 - (k % 3) * 30, 8);
+        const s = easeIO(clamp01((u - 0.8) / 0.8)), y = -220 + 260 * s; g.fillRect(156, y, 200, 110); g.globalCompositeOperation = 'destination-out'; txt(g, 'TPS', 64, y + 56, MONO); g.globalCompositeOperation = 'source-over'; },
+      run: x => { x.say('Did you get the memo? Every TPS report gets the new cover sheet now.'); x.later(1600, () => x.say('I’ll go ahead and send you another copy of that memo.')); } },
+    { id: 'pcload', re: /^pc\s*load\s*letter$/, dur: 4.2, col: [255, 196, 80],
+      face: (g, W, H, c, t, u) => {   // a printer with a blinking error, and a very confused robot
+        g.lineWidth = 10; g.strokeRect(116, 120, 280, 120); g.fillRect(166, 70, 180, 54); g.fillRect(146, 236, 220, 16);
+        if (Math.sin(t * 9) > -0.3) { g.font = '700 30px ' + MONO; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PC LOAD LETTER', 256, 180); }
+        if (u > 1.2) { const k = clamp01((u - 1.2) / 0.4); g.globalAlpha = k; txt(g, '?', 120, 70, FONT, 440); txt(g, '?', 80, 92, FONT, 72); g.globalAlpha = 1; } },
+      move: (b, h, u) => { h.rotation.z += 0.22 * clamp01((u - 1.2) / 0.5); },
+      run: x => x.later(1300, () => x.say('PC LOAD LETTER?! I’m literally a computer and even I don’t know what that means.')) },
+    { id: 'mondays', re: /case\s+of\s+(the\s+)?mondays?/, dur: 4, col: [150, 175, 255],
+      face: (g, W, H, c, t, u) => {   // heavy eyelids, flat mouth
+        [-1, 1].forEach(s => { const ex = 256 + s * 112; g.beginPath(); g.arc(ex, 150, 58, 0.15, Math.PI - 0.15); g.fill(); g.lineWidth = 14; g.beginPath(); g.moveTo(ex - 64, 150); g.lineTo(ex + 64, 150); g.stroke(); });
+        g.lineWidth = 14; g.beginPath(); g.moveTo(206, 262); g.lineTo(306, 256); g.stroke(); },
+      move: (b, h, u) => { h.rotation.x += 0.16 * clamp01(u / 1.2); b.position.y -= 0.05 * clamp01(u / 1.2); },
+      run: x => { x.say('Uh-oh. Somebody’s got a case of the Mondays.'); x.later(1500, () => { x.say('Want a coffee? I hear it helps.'); x.chips(['coffee']); }); } },
+    { id: 'robot', re: /^are\s+you\s+(a\s+|an\s+)?(robot|bot|ai|machine|android)$/, dur: 4.4,
+      face: (g, W, H, c, t, u) => {
+        if (u < 1.1) {   // glitch: torn slices of his eyes, colour-split noise
+          for (let k = 0; k < 14; k++) { const y = 40 + Math.random() * 240, off = (Math.random() - 0.5) * 120; g.fillStyle = k % 3 === 0 ? '#ff4adf' : k % 3 === 1 ? '#3ef0ff' : c; g.fillRect(70 + off, y, 372, 6 + Math.random() * 18); }
+          return; }
+        const v = u - 1.1, dart = Math.sin(v * 9) * 16;   // tiny nervous eyes, a smile that takes its time
+        [-1, 1].forEach(s => { g.beginPath(); g.arc(256 + s * 112 + dart, 140, 24, 0, 6.283); g.fill(); });
+        const p = easeIO(clamp01(v / 2)); g.lineWidth = 14; g.beginPath(); g.moveTo(196, 238);
+        for (let k = 0; k <= 20 * p; k++) { const xx = 196 + k * 6, yy = 238 + Math.sin(k / 20 * Math.PI) * 26 + Math.sin(k * 2.3 + t * 30) * 2.5; g.lineTo(xx, yy); } g.stroke();
+        if (v > 1.2) { const dy = ((v - 1.2) * 70) % 90; g.beginPath(); g.moveTo(436, 60 + dy); g.quadraticCurveTo(452, 92 + dy, 436, 100 + dy); g.quadraticCurveTo(420, 92 + dy, 436, 60 + dy); g.fill(); } },
+      move: (b, h, u) => { if (u < 1.1) { h.rotation.y += (Math.random() - 0.5) * 0.3; h.rotation.z += (Math.random() - 0.5) * 0.16; } },
+      run: x => x.later(1700, () => x.say('Me? A robot? Ha. No. Beep. I mean… no.')) },
+    { id: 'clippy', re: /^(clippy|clippit|clip\s*it)$/, dur: 5,
+      face: (g, W, H, c, t, u) => {   // a plain paperclip pops up from the bottom of the visor and wobbles
+        const y = 330 - 210 * easeIO(clamp01(u / 0.7)) + Math.sin(u * 6) * 6; g.save(); g.translate(256, y); g.rotate(-0.18 + Math.sin(u * 3) * 0.05); g.lineWidth = 16; g.beginPath();
+        g.moveTo(20, 150); g.lineTo(20, -40); g.arc(-6, -40, 26, 0, Math.PI, true); g.lineTo(-32, 120); g.arc(-4, 120, 28, Math.PI, 0, true); g.lineTo(24, -10); g.arc(4, -10, 20, 0, Math.PI, true); g.lineTo(-16, 100); g.stroke(); g.restore(); },
+      run: x => x.later(600, () => x.card('zb-tip', '<strong>It looks like you’re hiring a designer.</strong><br>Want help?', [['Yes, please', 'mailto:' + MAIL() + '?subject=' + encodeURIComponent('Hiring a designer')], ['Show me his work', '/']])) },
+    // Company eggs: playful homages drawn in his own LED style (no real logos).
+    { id: 'apple', re: /^(apple|mac|macintosh|think\s+different)$/, dur: 5.4,
+      face: (g, W, H, c, t, u) => {
+        if (u < 2.2) {   // a round fruit with a leaf, striped like a rainbow
+          const S = ['#61bb46', '#fdb827', '#f5821f', '#e03a3e', '#963d97', '#009ddc'];
+          g.save(); g.beginPath(); g.arc(226, 178, 84, 0, 6.283); g.arc(286, 178, 84, 0, 6.283); g.clip();
+          S.forEach((col, i) => { g.fillStyle = col; g.fillRect(130, 92 + i * 30, 252, 31); }); g.restore();
+          g.fillStyle = '#61bb46'; g.beginPath(); g.ellipse(292, 70, 30, 14, -0.6, 0, 6.283); g.fill(); g.fillStyle = '#c98a4b'; g.fillRect(250, 66, 10, 34); return; }
+        g.fillStyle = '#ffffff'; const p = clamp01((u - 2.2) / 2.2); g.save(); g.beginPath(); g.rect(40, 0, 432 * p, 320); g.clip();
+        g.font = 'italic 400 132px "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('hello', 256, 160); g.restore(); },
+      run: x => x.later(2400, () => x.say('hello. 🍎 Zolton’s first computer was a Mac too, probably.')) },
+    { id: 'google', re: /^(google|google\s+zolton(\s+baize)?|search)$/, dur: 4,
+      face: (g, W, H, c, t, u) => {
+        const L = 'Zoogle', C = ['#4285f4', '#ea4335', '#fbbc05', '#4285f4', '#34a853', '#ea4335']; g.font = '900 78px ' + FONT; g.textBaseline = 'middle'; g.textAlign = 'left';
+        let xx = 256 - g.measureText(L).width / 2; for (let i = 0; i < L.length; i++) { g.fillStyle = C[i]; g.fillText(L[i], xx, 110); xx += g.measureText(L[i]).width; }
+        g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(80, 186, 352, 56); const q = 'Zolton Baize'.slice(0, Math.floor(clamp01((u - 0.8) / 1.6) * 12));
+        g.fillStyle = '#ffffff'; g.font = '700 30px ' + MONO; g.fillText(q + (Math.sin(t * 8) > 0 ? '|' : ''), 100, 215); },
+      run: x => x.later(2500, () => x.card('zb-zoogle', '<div class="zb-zg-logo"><b>Z</b><b>o</b><b>o</b><b>g</b><b>l</b><b>e</b></div><div class="zb-zg-box">Zolton Baize</div>',
+        [['Zoogle Search', 'https://www.google.com/search?q=' + encodeURIComponent('Zolton Baize product designer')], ['I’m Feeling Lucky', '/#contact']])) },
+    { id: 'tesla', re: /^(tesla|ludicrous(\s+mode)?|plaid(\s+mode)?)$/, dur: 4.6, col: [255, 70, 70],
+      face: (g, W, H, c, t, u) => {
+        if (u < 1.6) { g.fillRect(150, 70, 212, 30); g.fillRect(238, 100, 36, 170); g.lineWidth = 10; g.beginPath(); g.moveTo(130, 60); g.quadraticCurveTo(256, 20, 382, 60); g.stroke(); return; }   // a sleek LED "T"
+        for (let k = 0; k < 16; k++) { const y = 40 + (k * 53) % 240, x0 = 470 - ((u * 1400 + k * 137) % 560); g.fillRect(x0, y, 90 + (k % 4) * 30, 6); }   // speed lines
+        txt(g, 'LUDICROUS', 62, 160, MONO); },
+      move: (b, h, u) => { if (u > 1.6) { b.position.y += Math.sin(u * 40) * 0.02; h.rotation.z += Math.sin(u * 33) * 0.04; } },
+      run: x => x.later(1600, () => { ludicrous(3.2); bus.fastUntil = performance.now() / 1000 + 60; x.say('Ludicrous mode engaged. Zero to portfolio in 1.9 seconds. ⚡'); }) },
+    { id: 'netflix', re: /^(netflix|ta[\s-]*dum|tudum)$/, dur: 4.2, col: [229, 9, 20],
+      face: (g, W, H, c, t, u) => {   // a ribbon "Z" that zooms in, then the title card
+        if (u < 2.2) { const k = 0.25 + 0.75 * easeIO(clamp01(u / 1.2)), glow = u > 1.4 ? 1 - (u - 1.4) / 0.8 : 1; g.save(); g.translate(256, 160); g.scale(k, k); g.globalAlpha = Math.max(0, glow);
+          g.fillRect(-80, -110, 160, 40); g.fillRect(-80, 70, 160, 40); g.beginPath(); g.moveTo(40, -70); g.lineTo(80, -70); g.lineTo(-40, 70); g.lineTo(-80, 70); g.closePath(); g.fill(); g.restore(); return; }
+        g.font = '700 30px ' + MONO; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('NOW STREAMING', 256, 100); txt(g, 'ZOLTON', 76, 172); txt(g, 'PORTFOLIO', 50, 236); },
+      run: x => x.later(2300, () => x.card('zb-flix', '<div class="zb-fx-k">Now streaming</div><div class="zb-fx-t">Zolton’s portfolio</div><div class="zb-fx-m">Limited series · Product design · 98% match</div>', [['▶ Play', '/']])) },
+    { id: 'anthropic', re: /^(anthropic|claude)$/, dur: 5.2, col: [232, 132, 92],
+      face: (g, W, H, c, t, u) => {   // a warm, glowing spark that grows out of his face
+        const k = easeIO(clamp01(u / 1.2)), pulse = 1 + 0.06 * Math.sin(t * 4); g.save(); g.translate(256, 160); g.rotate(t * 0.25); g.lineCap = 'round';
+        for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, len = (i % 2 ? 92 : 120) * k * pulse; g.lineWidth = i % 2 ? 18 : 24; g.beginPath(); g.moveTo(Math.cos(a) * 18, Math.sin(a) * 18); g.lineTo(Math.cos(a) * len, Math.sin(a) * len); g.stroke(); }
+        g.beginPath(); g.arc(0, 0, 26 * k, 0, 6.283); g.fill(); g.restore(); },
+      move: (b, h, u) => { h.rotation.x += Math.sin(clamp01(u / 1.5) * Math.PI) * 0.1; },
+      run: x => x.later(1300, () => x.say('Hello, Claude. Zolton built me with your help.')) },
+    { id: 'oura', re: /^(oura|oura\s+ring|readiness)$/, dur: 4.6, col: [220, 235, 255],
+      face: (g, W, H, c, t, u) => {   // a ring draws itself around his face, then the score
+        const p = easeIO(clamp01(u / 1.5)); g.lineWidth = 14; g.beginPath(); g.ellipse(256, 160, 220, 138, 0, -Math.PI / 2, -Math.PI / 2 + p * 6.283); g.stroke();
+        if (u > 1.4) { const a = clamp01((u - 1.4) / 0.5); g.globalAlpha = a; g.font = '700 24px ' + MONO; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('READINESS', 256, 92);
+          txt(g, String(Math.round(100 * clamp01((u - 1.4) / 1.2))), 120, 182); g.globalAlpha = 1; } },
+      run: x => x.later(2700, () => { x.say('Readiness: 100. Zolton is ready to start.'); x.chips(['Tell Zolton about the role']); }) },
+    { id: 'openart', re: /^(open\s*art|paint|paint\s+(me|yourself)|self[\s-]*portrait)$/, dur: 6.4,
+      face: (g, W, H, c, t, u) => { const n = PORTRAIT.length, per = 5 / n; PORTRAIT.forEach((s, i) => { const p = clamp01((u - i * per) / per); if (p > 0) brush(g, s[0], s[1], s[2], p); }); },
+      move: (b, h, u) => { if (u < 5) h.rotation.z += Math.sin(u * 3) * 0.05; },
+      run: x => { x.say('Hold still… actually, I’ll paint me.'); x.later(5300, () => x.say('Done. “Self-Portrait with LEDs,” 2026. 🎨')); } },
+    { id: 'stapler', re: /^(the\s+|my\s+|a\s+)?red\s+stapler$/, dur: 4.6, col: [255, 60, 60],
+      when: () => HUNT.every(id => found.has(id)),
+      face: (g, W, H, c, t, u) => {   // a red stapler, chomping
+        const open = Math.max(0, Math.sin(u * 5)) * 0.35; g.fillRect(110, 236, 300, 34); g.fillRect(372, 196, 38, 50);
+        g.save(); g.translate(392, 204); g.rotate(-open); g.fillRect(-286, -34, 300, 44); g.restore(); },
+      run: x => { x.later(300, () => confettiRain(70, ['#ff3b3b', '#ffffff', '#ffb0b0'])); x.say('Excuse me… that’s my stapler. 🔴'); x.later(1600, () => x.say('You found every single egg. Zolton owes you a coffee.'));
+        x.later(2400, () => x.link('Tell Zolton you found them all', 'mailto:' + MAIL() + '?subject=' + encodeURIComponent('I found all of Zoltbot’s Easter eggs'))); } },
+    { id: 'staplerLocked', re: /^(the\s+|my\s+|a\s+)?red\s+stapler$/,
+      run: x => { const n = HUNT.filter(id => found.has(id)).length; x.say('That one’s locked in the basement. Find all the others first (' + n + ' of ' + HUNT.length + ').'); x.chips(['Easter eggs']); } },
     { id: 'rmrf', re: /\brm\s+-rf\b/, dur: 2.6,
       face: (g, W, H, c, t, u) => {
         if (u < 1.4) { for (let i = 0; i < 90; i++) { g.globalAlpha = Math.random(); g.fillRect(40 + Math.random() * 432, 30 + Math.random() * 260, 6 + Math.random() * 40, 4 + Math.random() * 10); } g.globalAlpha = 1; return; }
@@ -676,13 +847,14 @@
       move: (b, h, u) => { h.rotation.y -= easeIO(clamp01(u / 1.2)) * Math.PI * 2; },
       run: x => { const gone = x.undo(); x.say(gone ? 'Undone.' : 'Nothing to undo yet.'); } },
     { id: 'ping', re: /^ping$/, dur: 4, face: (g, W, H, c, t, u) => pong(g, u), run: x => x.later(500, () => x.say('Pong')) },
-    { id: 'hello', re: /^hello,?\s*world$/, dur: 4.4,
-      face: (g, W, H, c, t, u) => { const L = ['Hello', 'Hola', 'Bonjour', 'Hallo', 'Ciao', 'Olá', 'Hej', 'Moi', 'Ahoj', 'Salut', 'Aloha', 'Hi!']; txt(g, L[Math.min(L.length - 1, Math.floor(u / 0.36))], 96, 160); } },
-    { id: 'bsod', re: /\b(blue\s*screen|bsod)\b/, dur: 4.2, col: [60, 130, 255],
-      face: (g, W, H, c, t, u) => {
-        if (u < 2.6) { g.fillRect(40, 30, 432, 260); g.globalCompositeOperation = 'destination-out'; txt(g, ':(', 150, 150); g.fillRect(90, 236, 330 * clamp01(u / 2.4), 14); g.globalCompositeOperation = 'source-over'; return; }
-        const sx = 256 + Math.sin(t * 6) * 150; g.globalAlpha = 0.3; g.fillRect(70, 155, 372, 10); g.globalAlpha = 1; g.fillRect(sx - 55, 145, 110, 30); },
-      run: x => { x.say(':( Your Zoltbot ran into a problem and needs to restart.'); x.later(4000, () => x.say('Rebooted. Where were we?')); } },
+    { id: 'hello', re: /^hello,?\s*world$/, dur: 5.2,
+      face: (g, W, H, c, t, u) => {   // an old marquee sign: chasing bulbs round the edge, the words scrolling through
+        for (let i = 0; i < 34; i++) { const on = (i + Math.floor(t * 10)) % 3 === 0; g.globalAlpha = on ? 1 : 0.25; const q = i / 34, px = q < 0.5 ? 46 + q * 2 * 420 : 466 - (q - 0.5) * 2 * 420, py = q < 0.5 ? 34 : 286; g.beginPath(); g.arc(px, py, 8, 0, 6.283); g.fill(); }
+        g.globalAlpha = 1; g.font = '900 120px ' + MONO; g.textAlign = 'left'; g.textBaseline = 'middle'; const msg = 'HELLO, WORLD!', w = g.measureText(msg).width; g.fillText(msg, 512 - (u / 4.6) * (w + 512), 164); },
+      run: x => x.later(4800, () => x.say('Hello, world! 👋 Every program’s first words. Mine too.')) },
+    { id: 'bsod', re: /\b(blue\s*screen(\s+of\s+death)?|bsod)\b/, dur: 5, col: [60, 130, 255],
+      face: (g, W, H, c, t, u) => { g.fillRect(40, 30, 432, 260); g.globalCompositeOperation = 'destination-out'; txt(g, ':(', 150, 150); g.fillRect(90, 236, 330 * clamp01(u / 4.4), 14); g.globalCompositeOperation = 'source-over'; },
+      run: x => { blueScreen(4600); x.later(4900, () => x.say('Sorry about that. Rebooted. Where were we?')); } },
     { id: 'loading', re: /^loading$/, dur: 4.8,
       face: (g, W, H, c, t) => { g.lineWidth = 22; g.beginPath(); g.arc(256, 160, 80, t * 6, t * 6 + 4.2); g.stroke(); },
       run: x => x.later(4900, () => x.say('Just kidding.')) },
@@ -706,10 +878,13 @@
       move: (b, h, u) => { if (u > 0.9) b.position.y += Math.abs(Math.sin((u - 0.9) * 9)) * 0.2 * Math.max(0, 1 - (u - 0.9) / 1.7); },
       run: x => x.later(900, () => { pageBounce(); x.say('Popping. Happy now?'); }) },
     { id: 'life', re: /meaning\s+of\s+life/, dur: 3, face: (g) => txt(g, '42', 170, 165), run: x => x.say('42, but good design is a close second.') },
-    { id: 'dark', re: /^(dark\s*mode|night\s*mode|lights?\s*off)$/, dur: 3, col: [190, 215, 255],
-      face: (g) => { [-1, 1].forEach(s => { const ex = 256 + s * 112; g.beginPath(); g.arc(ex, 150, 62, 0, 6.283); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(ex + 30, 132, 56, 0, 6.283); g.fill(); g.globalCompositeOperation = 'source-over'; }); },
-      move: (b, h, u) => { h.rotation.x += 0.12 * clamp01(u / 0.6); },
-      run: x => { if (window.zbTheme) window.zbTheme.set(true); x.say('Lights off. Welcome to the night sky.'); x.chips(['light mode']); } },
+    { id: 'dark', re: /^(dark\s*mode|night\s*mode|lights?\s*off)$/, dur: 3.4, col: [190, 215, 255],
+      face: (g, W, H, c, t, u) => {   // squinting: narrow slits that clench tighter each time the lights flip
+        const flick = Math.abs(Math.sin(u * 8)); g.lineWidth = 16;
+        [-1, 1].forEach(s => { const ex = 256 + s * 112, gap = 6 + 16 * flick; g.beginPath(); g.moveTo(ex - 62, 150 - gap); g.lineTo(ex + 62, 150 - gap + s * 8); g.stroke(); g.beginPath(); g.moveTo(ex - 62, 150 + gap); g.lineTo(ex + 62, 150 + gap - s * 4); g.stroke(); });
+        g.lineWidth = 12; g.beginPath(); g.moveTo(206, 256); for (let k = 0; k <= 10; k++) g.lineTo(206 + k * 10, 256 + (k % 2 ? 10 : 0)); g.stroke(); },
+      move: (b, h, u) => { h.rotation.x += 0.1 * clamp01(u / 0.4); },
+      run: x => { flickerTheme(); x.later(2600, () => x.say('Whoa, who’s playing with the light switch? Okay. Back to normal.')); x.later(3000, () => x.chips(['light mode', 'dark mode'])); } },
     { id: 'light', re: /^(light\s*mode|day\s*mode|lights?\s*on)$/, dur: 2.5, col: [255, 226, 84],
       face: (g, W, H, c, t) => { [-1, 1].forEach(s => { const ex = 256 + s * 112; g.beginPath(); g.arc(ex, 150, 36, 0, 6.283); g.fill(); g.lineWidth = 10; for (let k = 0; k < 8; k++) { const a = k * 0.785 + t; g.beginPath(); g.moveTo(ex + Math.cos(a) * 50, 150 + Math.sin(a) * 50); g.lineTo(ex + Math.cos(a) * 70, 150 + Math.sin(a) * 70); g.stroke(); } }); },
       run: x => { if (window.zbTheme) window.zbTheme.set(false); x.say('Good morning, sunshine.'); } },
@@ -760,11 +935,17 @@
       face: (g, W, H, c, t) => { const k = 1 + 0.12 * Math.abs(Math.sin(t * 6)); [-1, 1].forEach(s => { const ex = 256 + s * 112; g.save(); g.translate(ex, 150); g.scale(k, k); g.beginPath(); g.moveTo(0, 40); g.bezierCurveTo(-80, -10, -40, -70, 0, -30); g.bezierCurveTo(40, -70, 80, -10, 0, 40); g.fill(); g.restore(); g.globalAlpha = 0.45; g.beginPath(); g.ellipse(ex + s * 40, 250, 34, 16, 0, 0, 6.283); g.fill(); g.globalAlpha = 1; }); },
       run: x => x.say('Aww. ♥ Beep boop.') },
     { id: 'konami', re: /^(konami(\s+code)?|up\s*up\s*down\s*down\s*left\s*right\s*left\s*right\s*b\s*a)$/, dur: 5, col: [255, 226, 84],
-      face: (g, W, H, c, t) => { const P = 16; const F1 = ['01110110010111', '10000101010101', '10000101010111', '10000101010100', '01110111010100']; F1.forEach((row, j) => row.split('').forEach((v, i) => { if (v === '1' && Math.sin(t * 8) > -0.6) g.fillRect(256 - 7 * P + i * P, 120 + j * P, P - 3, P - 3); })); },
-      run: x => { bus.pixelUntil = performance.now() / 1000 + 5; x.say('30 LIVES'); } },
-    { id: 'coffee', re: /^(coffee|espresso|latte|cappuccino)$/, dur: 3.8,
-      face: (g, W, H, c, t, u) => { const lv = clamp01(u / 3); g.lineWidth = 14; g.strokeRect(186, 90, 120, 160); g.beginPath(); g.arc(316, 160, 34, -1.3, 1.3); g.stroke(); g.fillRect(193, 243 - 146 * lv, 106, 146 * lv); if (lv >= 1) { g.lineWidth = 6; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(212 + k * 34, 80); g.quadraticCurveTo(222 + k * 34 + Math.sin(t * 5 + k) * 8, 58, 212 + k * 34, 36); g.stroke(); } } },
-      run: x => x.later(3200, () => { bus.fastUntil = performance.now() / 1000 + 120; x.say('Ahh. Okay. Ready. Ask me anything, I’m fast now.'); }) },
+      face: (g, W, H, c, t) => { const P = 16; const F1 = ['01110110010101', '10000101010111', '10000101010111', '10000101010101', '01110111010101']; F1.forEach((row, j) => row.split('').forEach((v, i) => { if (v === '1' && Math.sin(t * 8) > -0.6) g.fillRect(256 - 7 * P + i * P, 120 + j * P, P - 3, P - 3); })); },
+      run: x => { bus.pixelUntil = performance.now() / 1000 + 5; x.say('+30 LIVES. Secret bonus unlocked:'); x.later(1400, () => x.say('🔓 ' + SECRETS[Math.floor(Math.random() * SECRETS.length)])); x.later(2400, () => { const left = HUNT.filter(id => !found.has(id) && id !== 'konami'); if (left.length) x.say('Bonus hint: ' + HINTS[left[Math.floor(Math.random() * left.length)]]); }); } },
+    { id: 'coffee', re: /^(coffee|espresso|latte|cappuccino|caffeine)$/, dur: 4.6,
+      face: (g, W, H, c, t, u) => {
+        if (u < 1.3) { const lv = clamp01(u / 1.1); g.lineWidth = 14; g.strokeRect(186, 90, 120, 160); g.beginPath(); g.arc(316, 160, 34, -1.3, 1.3); g.stroke(); g.fillRect(193, 243 - 146 * lv, 106, 146 * lv); return; }
+        const jx = (Math.random() - 0.5) * 14, jy = (Math.random() - 0.5) * 10;   // wide, buzzing eyes
+        [-1, 1].forEach(s => { const ex = 256 + s * 112 + jx, ey = 148 + jy; g.lineWidth = 12; g.beginPath(); g.arc(ex, ey, 74, 0, 6.283); g.stroke(); g.beginPath(); g.arc(ex + (Math.random() - 0.5) * 10, ey, 20, 0, 6.283); g.fill();
+          g.lineWidth = 6; for (let k = 0; k < 8; k++) { const a = k * 0.785 + t * 20, r0 = 86 + Math.random() * 6; g.beginPath(); g.moveTo(ex + Math.cos(a) * r0, ey + Math.sin(a) * r0); g.lineTo(ex + Math.cos(a) * (r0 + 14), ey + Math.sin(a) * (r0 + 14)); g.stroke(); } });
+        g.lineWidth = 10; g.beginPath(); g.moveTo(206 + jx, 266); for (let k = 0; k <= 12; k++) g.lineTo(206 + jx + k * 8.4, 266 + (k % 2 ? -9 : 9)); g.stroke(); },
+      move: (b, h, u) => { if (u > 1.3) { h.rotation.y += (Math.random() - 0.5) * 0.14; h.rotation.z += (Math.random() - 0.5) * 0.08; b.position.y += (Math.random() - 0.5) * 0.03; } },
+      run: x => x.later(1400, () => { bus.fastUntil = performance.now() / 1000 + 120; x.say('OKAY. I’m awake. VERY awake. Ask me anything, I’m fast now. ☕⚡'); }) },
     { id: 'sleep', re: /^(sleep|go to sleep|nap|take a nap|good\s*night)$/, dur: 600, wake: true,
       face: (g, W, H, c, t, u) => { g.lineWidth = 18; [-1, 1].forEach(s => { g.beginPath(); g.moveTo(256 + s * 112 - 50, 160); g.lineTo(256 + s * 112 + 50, 160); g.stroke(); }); for (let k = 0; k < 3; k++) { const ph = (u * 0.6 + k / 3) % 1; g.globalAlpha = Math.sin(ph * Math.PI); txt(g, k % 2 ? 'z' : 'Z', 40 + 30 * ph, 250 - ph * 200, FONT, 330 + ph * 90); } g.globalAlpha = 1; },
       move: (b, h, u) => { b.position.y -= 0.22 * clamp01(u / 1.5); h.rotation.x += 0.18 * clamp01(u / 1.5); },
@@ -802,8 +983,14 @@
   function playEgg(egg, x) {
     bus.egg = egg.dur ? { def: egg, t0: performance.now() / 1000, x } : null;
     if (egg.dur) bus.talkUntil = 0;
+    guessUntil = 0;
     try { if (egg.run) egg.run(x); } catch (e) { console.warn('[zb] egg ' + egg.id, e); }
     track('zoltbot_egg', { egg: egg.id });
+    if ((HUNT.includes(egg.id) || egg.id === 'stapler') && !found.has(egg.id)) {   // first time: count it
+      found.add(egg.id); saveFound();
+      const n = HUNT.filter(id => found.has(id)).length + (found.has('stapler') ? 1 : 0);
+      x.later(Math.min(5200, (egg.dur || 1) * 1000) + 400, () => x.note(egg.id === 'stapler' ? '🥚 20 of 20 eggs found. You beat the hunt!' : n === HUNT.length ? '🥚 ' + n + ' of 20 found. One left… and it’s locked no more.' : '🥚 Egg found: ' + n + ' of 20. Type “Easter eggs” for a hint.'));
+    }
   }
   // the Konami code typed anywhere on the page (outside text fields)
   (function konamiKeys() {
@@ -824,6 +1011,26 @@
   @keyframes zb-flyby { from { transform: translate(-260px, 30vh) rotate(-12deg); } to { transform: translate(calc(100vw + 40px), -40vh) rotate(-24deg); } }
   html.zb-matrix { filter: sepia(1) hue-rotate(65deg) saturate(3.2) brightness(.92); }
   .zb-msg.zb-embed { padding: 0; overflow: hidden; }
+  .zb-drop { position: fixed; z-index: 2147483000; top: -14px; width: 9px; height: 13px; border-radius: 2px; pointer-events: none; animation: zb-drop 2.4s cubic-bezier(.3,.1,.6,1) forwards; }
+  @keyframes zb-drop { to { transform: translate(var(--dx), 106vh) rotate(var(--r)); } }
+  .zb-bsod { position: fixed; inset: 0; z-index: 2147483600; background: #0a6fd8; color: #fff; display: flex; align-items: center; cursor: pointer; font: 400 clamp(16px, 2.2vw, 24px)/1.45 'Segoe UI', system-ui, sans-serif; }
+  .zb-bsod-in { max-width: 820px; padding: 0 8vw; }
+  .zb-bsod-face { font-size: clamp(80px, 12vw, 150px); line-height: 1; margin-bottom: .3em; }
+  .zb-bsod p { margin: 0 0 1em; } .zb-bsod-s { font-size: .7em; opacity: .9; }
+  html.zb-ludicrous .zb-pw-dock { filter: drop-shadow(0 0 14px rgba(255,70,70,.9)); }
+  .zb-msg.zb-card { padding: 12px 14px; }
+  .zb-card-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .zb-card-row a { font: 600 13px/1 system-ui, sans-serif; padding: 8px 12px; border-radius: 6px; text-decoration: none; background: rgba(255,255,255,.9); color: #1a2a3a; border: 1px solid rgba(0,0,0,.12); }
+  .zb-msg.zb-tip { background: #fff8c4; color: #2a2500; border: 1px solid #d8c75a; border-radius: 10px; }
+  .zb-msg.zb-zoogle { background: #fff; color: #202124; text-align: center; }
+  .zb-zg-logo { font: 800 28px/1 system-ui, sans-serif; letter-spacing: -.5px; }
+  .zb-zg-logo b:nth-child(1), .zb-zg-logo b:nth-child(4) { color: #4285f4; } .zb-zg-logo b:nth-child(2), .zb-zg-logo b:nth-child(6) { color: #ea4335; } .zb-zg-logo b:nth-child(3) { color: #fbbc05; } .zb-zg-logo b:nth-child(5) { color: #34a853; }
+  .zb-zg-box { margin: 10px auto 0; padding: 8px 14px; border: 1px solid #dfe1e5; border-radius: 22px; box-shadow: 0 1px 6px rgba(32,33,36,.18); text-align: left; font: 15px system-ui, sans-serif; }
+  .zb-msg.zb-zoogle .zb-card-row { justify-content: center; } .zb-msg.zb-zoogle .zb-card-row a { background: #f8f9fa; color: #3c4043; border-color: #f8f9fa; }
+  .zb-msg.zb-flix { background: #141414; color: #fff; }
+  .zb-fx-k { font: 700 11px/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #e50914; }
+  .zb-fx-t { font: 800 20px/1.2 system-ui, sans-serif; margin: 6px 0 4px; } .zb-fx-m { font: 12px/1.3 system-ui, sans-serif; color: #b3b3b3; }
+  .zb-msg.zb-flix .zb-card-row a { background: #fff; color: #000; border: 0; }
   .zb-msg.zb-embed iframe { display: block; width: 100%; border: 0; }`;
   document.head.appendChild(eggCss);
 
@@ -916,6 +1123,8 @@
       if (/\brick\s*-?\s*roll(ed|ing)?\b/i.test(text)) { el.classList.remove('zb-peek'); say(text, 'me', true); setChips([]); rickroll(); return; }
       const egg = eggFor(text);
       if (egg) { el.classList.remove('zb-peek'); say(text, 'me', true); setChips([]); playEgg(egg, eggCtx); return; }
+      if (performance.now() < guessUntil && !/\?/.test(text) && text.trim().split(/\s+/).length <= 5) {   // just asked for a hint: a short miss is a guess
+        guessUntil = 0; el.classList.remove('zb-peek'); say(text, 'me', true); say('Nice try, keep digging. 🥚', 'bot', true); bus.shakeReq = true; setChips(['Easter eggs']); return; }
       if (text === 'Stop the music' && rrMsg) { say(text, 'me', true); stopRickroll(); say('Okay, okay. Back to business. What would you like to know about Zolton?', 'bot', true); setChips(CONTACT ? ['Tell Zolton about the role', 'Send Zolton a message'] : ['Who is Zolton?']); return; }
       el.classList.remove('zb-peek');
       say(text, 'me'); if (astep < 0) history.push({ role: 'user', content: text }); setChips([]);
@@ -992,6 +1201,11 @@
     };
     // what an Easter egg can do in the chat
     const eggCtx = {
+      note: m => say(m, 'note', true),
+      card: (cls, html, links) => {   // a small styled card in the chat (fixed markup only, never visitor text)
+        const m = document.createElement('div'); m.className = 'zb-msg bot zb-card ' + cls; m.innerHTML = html;
+        if (links && links.length) { const row = document.createElement('div'); row.className = 'zb-card-row'; links.forEach(([t, h]) => { const a = document.createElement('a'); a.href = h; a.textContent = t; if (/^https?:/.test(h)) { a.target = '_blank'; a.rel = 'noopener'; } row.appendChild(a); }); m.appendChild(row); }
+        log.appendChild(m); log.scrollTop = log.scrollHeight; bus.talkUntil = performance.now() / 1000 + 1.2; return m; },
       say: m => say(m, 'bot', true), later: (ms, fn) => setTimeout(fn, ms), chips: setChips, link: (t, h) => sayLink(t, h),
       embed: (src, title, h) => { const m = document.createElement('div'); m.className = 'zb-msg bot zb-embed'; const fr = document.createElement('iframe'); fr.src = src; fr.title = title; fr.height = h || 200; fr.loading = 'lazy'; fr.allow = 'autoplay; encrypted-media'; m.appendChild(fr); log.appendChild(m); log.scrollTop = log.scrollHeight; },
       undo: () => { const bots = Array.from(log.querySelectorAll('.zb-msg.bot:not(.typing), .zb-msg-link')); const last = bots[bots.length - 1]; if (!last) return false; last.remove(); for (let i = history.length - 1; i >= 0; i--) if (history[i].role === 'assistant') { history.splice(i, 1); break; } return true; }
@@ -1708,7 +1922,7 @@
       if (px8 !== pixel8) { pixel8 = px8; renderer.setPixelRatio(px8 ? 0.14 : Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75)); resize(); renderer.domElement.style.imageRendering = px8 ? 'pixelated' : ''; }
       hands.forEach(({ h }) => { h.visible = false; });
       head.rotation.y += c * 0.35; head.rotation.x -= c * 0.32;   // eyes shut, chin up, politely looking away
-      rotors.forEach((r, i) => r.rotation.y += dt * (i ? -38 : 38));
+      const rs = now < (bus.ludicrousUntil || 0) ? 4 : 1; rotors.forEach((r, i) => r.rotation.y += dt * (i ? -38 : 38) * rs);
       blurs.forEach(bm => { bm.material.opacity = 0.42 + 0.08 * Math.sin(t * 40); });
       thrustMat.color.setHSL(0.52, 1, 0.72 + 0.08 * Math.sin(t * 31));
       const sinceKey = now - bus.chatKey;
