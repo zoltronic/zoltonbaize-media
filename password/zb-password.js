@@ -753,13 +753,13 @@
         if (u > 1.2) { const k = clamp01((u - 1.2) / 0.4); g.globalAlpha = k; txt(g, '?', 120, 70, FONT, 440); txt(g, '?', 80, 92, FONT, 72); g.globalAlpha = 1; } },
       move: (b, h, u) => { h.rotation.z += 0.22 * clamp01((u - 1.2) / 0.5); },
       run: x => x.later(1300, () => x.say('PC LOAD LETTER?! I’m literally a computer and even I don’t know what that means.')) },
-    { id: 'mondays', re: /case\s+of\s+(the\s+)?mondays?/, dur: 4, col: [150, 175, 255],
+    { id: 'mondays', re: /case\s+of\s+(the\s+)?mondays?|^(the\s+)?mondays?$/, dur: 4, col: [150, 175, 255],
       face: (g, W, H, c, t, u) => {   // heavy eyelids, flat mouth
         [-1, 1].forEach(s => { const ex = 256 + s * 112; g.beginPath(); g.arc(ex, 150, 58, 0.15, Math.PI - 0.15); g.fill(); g.lineWidth = 14; g.beginPath(); g.moveTo(ex - 64, 150); g.lineTo(ex + 64, 150); g.stroke(); });
         g.lineWidth = 14; g.beginPath(); g.moveTo(206, 262); g.lineTo(306, 256); g.stroke(); },
       move: (b, h, u) => { h.rotation.x += 0.16 * clamp01(u / 1.2); b.position.y -= 0.05 * clamp01(u / 1.2); },
       run: x => { x.say('Uh-oh. Somebody’s got a case of the Mondays.'); x.later(1500, () => { x.say('Want a coffee? I hear it helps.'); x.chips(['coffee']); }); } },
-    { id: 'robot', re: /^are\s+you\s+(a\s+|an\s+)?(robot|bot|ai|machine|android)$/, dur: 4.4,
+    { id: 'robot', re: /^are\s+you\s+(a\s+|an\s+)?(robot|bot|ai|machine|android)$|^(a\s+)?robot$/, dur: 4.4,
       face: (g, W, H, c, t, u) => {
         if (u < 1.1) {   // glitch: torn slices of his eyes, colour-split noise
           for (let k = 0; k < 14; k++) { const y = 40 + Math.random() * 240, off = (Math.random() - 0.5) * 120; g.fillStyle = k % 3 === 0 ? '#ff4adf' : k % 3 === 1 ? '#3ef0ff' : c; g.fillRect(70 + off, y, 372, 6 + Math.random() * 18); }
@@ -771,7 +771,7 @@
         if (v > 1.2) { const dy = ((v - 1.2) * 70) % 90; g.beginPath(); g.moveTo(436, 60 + dy); g.quadraticCurveTo(452, 92 + dy, 436, 100 + dy); g.quadraticCurveTo(420, 92 + dy, 436, 60 + dy); g.fill(); } },
       move: (b, h, u) => { if (u < 1.1) { h.rotation.y += (Math.random() - 0.5) * 0.3; h.rotation.z += (Math.random() - 0.5) * 0.16; } },
       run: x => x.later(1700, () => x.say('Me? A robot? Ha. No. Beep. I mean… no.')) },
-    { id: 'clippy', re: /^(clippy|clippit|clip\s*it)$/, dur: 5,
+    { id: 'clippy', re: /^(clippy|clippit|clip\s*it|(a\s+)?paper\s*clip)$/, dur: 5,
       face: (g, W, H, c, t, u) => {   // a plain paperclip pops up from the bottom of the visor and wobbles
         const y = 330 - 210 * easeIO(clamp01(u / 0.7)) + Math.sin(u * 6) * 6; g.save(); g.translate(256, y); g.rotate(-0.18 + Math.sin(u * 3) * 0.05); g.lineWidth = 16; g.beginPath();
         g.moveTo(20, 150); g.lineTo(20, -40); g.arc(-6, -40, 26, 0, Math.PI, true); g.lineTo(-32, 120); g.arc(-4, 120, 28, Math.PI, 0, true); g.lineTo(24, -10); g.arc(4, -10, 20, 0, Math.PI, true); g.lineTo(-16, 100); g.stroke(); g.restore(); },
