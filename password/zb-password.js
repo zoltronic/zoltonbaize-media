@@ -671,7 +671,8 @@
     oura: 'A ring that knows how well you slept.', openart: 'An AI art studio. It might get me painting.',
     stapler: 'The last one: think Office Space, think red, think office supplies.' };
   const found = new Set(); let guessUntil = 0;
-  const says = { phase: '', i: -1, score: 0, t0: 0, rounds: [] };   // state for the Zoltbot Says game
+  const says = { phase: '', game: '', i: -1, score: 0, t0: 0, rounds: [] };   // state for Zoltbot's arcade games
+  let eggText = '';   // the words that set off the last Easter egg
   try { JSON.parse(localStorage.getItem('zbEggsFound') || '[]').forEach(id => found.add(id)); } catch (e) {}
   const saveFound = () => { try { localStorage.setItem('zbEggsFound', JSON.stringify(Array.from(found))); } catch (e) {} };
   function confettiRain(n, colors) {   // confetti dropping from the top of the screen
@@ -879,64 +880,178 @@
       move: (b, h, u) => { if (u > 0.9) b.position.y += Math.abs(Math.sin((u - 0.9) * 9)) * 0.2 * Math.max(0, 1 - (u - 0.9) / 1.7); },
       run: x => x.later(900, () => { pageBounce(); x.say('Popping. Happy now?'); }) },
     { id: 'life', re: /meaning\s+of\s+life/, dur: 3, face: (g) => txt(g, '42', 170, 165), run: x => x.say('42, but good design is a close second.') },
-    // "nex": Zoltbot Says. A ten-second motion game: follow his arrows with a swipe, a mouse flick or the arrow keys; red means don't move
-    { id: 'nex', re: /^(nex|nex\s*playground|play\s*nex|game\s*on|let'?s\s*play|play\s*again|zoltbot\s*says|simon\s*says)$/, dur: 30, col: [95, 244, 255],
-      face: (g, W, H, c, t) => {
-        const G = says, now = performance.now() / 1000;
-        const arrow = (dir, col, size) => { g.save(); g.translate(256, 160); g.rotate({ up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[dir]); g.fillStyle = col;
+    // "nex" / "game on": Zoltbot's arcade. Four short motion games that take turns: Zoltbot Says (follow the arrows),
+    // Copycat (repeat a growing arrow sequence), Quick Draw (tap the instant he says TAP) and Sweet Spot (tap when the marker is in the green).
+    // Swipes and taps work anywhere on a phone; mouse, drag and arrow keys or space on a computer.
+    { id: 'nex', re: /^(nex|nex\s*playground|play\s*nex|game\s*on|let'?s\s*play|play(\s*a)?(\s*game)?|play\s*again|(another|new|next|different)\s*game|zoltbot\s*says|simon\s*says|copy\s*cat|memory(\s*game)?|quick\s*draw|reaction(\s*game)?|sweet\s*spot|timing(\s*game)?)$/, dur: 90, col: [95, 244, 255],
+      face: (g, W, H, c) => {
+        const G = says, now = performance.now() / 1000, RED = '#ff4a5a', GREEN = '#60ff96';
+        const arrow = (dir, col, size, cy) => { g.save(); g.translate(256, cy || 160); g.rotate({ up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[dir]); g.fillStyle = col;
           g.beginPath(); g.moveTo(-size, -size * 0.32); g.lineTo(size * 0.15, -size * 0.32); g.lineTo(size * 0.15, -size * 0.75); g.lineTo(size, 0); g.lineTo(size * 0.15, size * 0.75); g.lineTo(size * 0.15, size * 0.32); g.lineTo(-size, size * 0.32); g.closePath(); g.fill(); g.restore(); };
+        const check = () => { g.save(); g.strokeStyle = GREEN; g.lineWidth = 34; g.lineCap = 'round'; g.beginPath(); g.moveTo(170, 168); g.lineTo(232, 228); g.lineTo(350, 96); g.stroke(); g.restore(); };
+        const cross = () => { g.save(); g.strokeStyle = RED; g.lineWidth = 34; g.lineCap = 'round'; [[180, 80, 332, 232], [332, 80, 180, 232]].forEach(([a, b, x2, y2]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x2, y2); g.stroke(); }); g.restore(); };
+        const label = s => { g.save(); g.font = '700 30px ' + MONO; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, 256, 74); g.restore(); };
+        const dots = (n, k) => { for (let i = 0; i < n; i++) { g.save(); g.globalAlpha = i < k ? 1 : 0.28; g.beginPath(); g.arc(256 + (i - (n - 1) / 2) * 36, 258, 10, 0, 6.283); g.fill(); g.restore(); } };
+        const colTxt = (col, s, size, y) => { g.save(); g.fillStyle = col; txt(g, s, size, y, MONO); g.restore(); };
+        const bar = (p, mark) => { const X = 76, Wd = 360; g.save(); g.globalAlpha = 0.3; g.fillRect(X, 136, Wd, 56); g.globalAlpha = 1; g.fillStyle = GREEN; g.shadowColor = GREEN; g.shadowBlur = 18; g.fillRect(X + Wd * (G.zc - G.zw / 2), 136, Wd * G.zw, 56); g.shadowBlur = 0; g.fillStyle = mark || '#ffffff'; g.fillRect(X + Wd * p - 8, 108, 16, 112); g.restore(); };
         if (G.phase === 'intro') { const n = 3 - Math.floor(now - G.t0 - 0.9); if (now - G.t0 < 0.9) txt(g, 'READY?', 92, 160, MONO); else txt(g, String(Math.max(1, n)), 190, 165, MONO); return; }
-        if (G.phase === 'round') { const r = G.rounds[G.i], left = 1 - (now - G.t0) / r.time;
-          arrow(r.dir, r.trick ? '#ff4a5a' : c, 120);
-          if (r.trick) { g.strokeStyle = '#ff4a5a'; g.lineWidth = 16; g.beginPath(); g.arc(256, 160, 138, 0, 6.283); g.stroke(); g.beginPath(); g.moveTo(158, 258); g.lineTo(354, 62); g.stroke(); }
-          g.fillStyle = c; g.fillRect(56, 300, 400 * Math.max(0, left), 10); return; }
-        if (G.phase === 'hit') { g.strokeStyle = '#60ff96'; g.lineWidth = 34; g.lineCap = 'round'; g.beginPath(); g.moveTo(170, 168); g.lineTo(232, 228); g.lineTo(350, 96); g.stroke(); return; }
-        if (G.phase === 'miss') { g.strokeStyle = '#ff4a5a'; g.lineWidth = 34; g.lineCap = 'round'; [[180, 80, 332, 232], [332, 80, 180, 232]].forEach(([a, b, x2, y2]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x2, y2); g.stroke(); }); return; }
-        if (G.phase === 'end') { g.font = '700 28px ' + MONO; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SCORE', 256, 70); txt(g, G.score + '/' + G.rounds.length, 150, 180, MONO); }
+        if (G.phase === 'end') {
+          if (G.game === 'copycat') { label('BEST STREAK'); txt(g, String(G.best), 140, 180, MONO); }
+          else if (G.game === 'quickdraw') { label('BEST TIME'); txt(g, G.ms ? G.ms + 'ms' : '--', 104, 175, MONO); }
+          else { label('SCORE'); txt(g, G.score + '/' + (G.game === 'says' ? G.rounds.length : 5), 130, 180, MONO); }
+          return;
+        }
+        if (G.game === 'says') {
+          if (G.phase === 'round') { const r = G.rounds[G.i], left = 1 - (now - G.t0) / r.time;
+            arrow(r.dir, r.trick ? RED : c, 120);
+            if (r.trick) { g.save(); g.strokeStyle = RED; g.lineWidth = 16; g.beginPath(); g.arc(256, 160, 138, 0, 6.283); g.stroke(); g.beginPath(); g.moveTo(158, 258); g.lineTo(354, 62); g.stroke(); g.restore(); }
+            g.fillRect(56, 300, 400 * Math.max(0, left), 10); }
+          else if (G.phase === 'hit') check(); else if (G.phase === 'miss') cross();
+        } else if (G.game === 'copycat') {
+          const n = G.seq.length;
+          if (G.phase === 'show') { label('WATCH'); if (!G.blank) arrow(G.seq[G.k], c, 84, 168); dots(n, G.k + 1); }
+          else if (G.phase === 'input') { label('YOUR TURN'); if (G.flash && now - G.flash.t < 0.3) arrow(G.flash.dir, GREEN, 84, 168); else txt(g, '?', 130, 170, MONO); dots(n, G.pos); }
+          else if (G.phase === 'hit') { check(); } else if (G.phase === 'miss') cross();
+        } else if (G.game === 'quickdraw') {
+          label('ROUND ' + (G.i + 1) + '/3');
+          if (G.phase === 'wait') txt(g, 'WAIT' + '...'.slice(0, 1 + Math.floor(now * 3) % 3), 92, 172, MONO);
+          else if (G.phase === 'go') colTxt(GREEN, 'TAP!', 150, 172);
+          else if (G.phase === 'result') txt(g, G.lastMs + 'ms', 104, 170, MONO);
+          else if (G.phase === 'early') colTxt(RED, 'TOO SOON', 68, 170);
+          else if (G.phase === 'slow') colTxt(RED, 'TOO SLOW', 68, 170);
+        } else if (G.game === 'sweetspot') {
+          label('ROUND ' + (G.i + 1) + '/5');
+          if (G.phase === 'round') bar(G.pos());
+          else if (G.phase === 'hit') bar(G.p, GREEN); else if (G.phase === 'miss') bar(G.p, RED);
+        }
       },
-      move: (b, h, u, m) => { if (says.phase === 'miss') h.rotation.y += Math.sin(u * 40) * 0.12 * (m || 1); },
+      move: (b, h, u, m) => { if (/^(miss|early|slow)$/.test(says.phase)) h.rotation.y += Math.sin(u * 40) * 0.12 * (m || 1); },
       run: x => {
-        const G = says, dirs = ['up', 'down', 'left', 'right'], rnd = () => dirs[Math.floor(Math.random() * 4)];
-        G.rounds = [1.9, 1.7, 1.5, 1.35, 1.2, 1.1].map((time, i) => ({ dir: rnd(), time, trick: i === 3 || i === 5 ? Math.random() < 0.6 : false }));
-        G.score = 0; G.i = -1; G.phase = 'intro'; G.t0 = performance.now() / 1000; bus.says = G;
-        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // so the arrow keys play instead of moving the cursor in the chat box
-        let sx = null, sy = null, ax = 0, ay = 0, lx = null, ly = null, timer = 0;
+        const G = says; if (G.stop) G.stop();
+        const GAMES = ['says', 'copycat', 'quickdraw', 'sweetspot'], t = eggText;
+        let last = ''; try { last = localStorage.getItem('zbGame') || ''; } catch (e) {}
+        const named = /says/.test(t) ? 'says' : /copy|memory/.test(t) ? 'copycat' : /quick|reaction/.test(t) ? 'quickdraw' : /sweet|timing/.test(t) ? 'sweetspot' : '';
+        const game = named || (/again/.test(t) && GAMES.includes(last) ? last : GAMES[(GAMES.indexOf(last) + 1) % GAMES.length]);
+        try { localStorage.setItem('zbGame', game); } catch (e) {}
+        const tok = G.tok = (G.tok || 0) + 1, sec = () => performance.now() / 1000;
+        Object.assign(G, { game, phase: 'intro', i: -1, score: 0, t0: sec(), rounds: [], seq: [], k: 0, blank: false, pos: 0, best: 0, ms: 0, lastMs: 0, times: [], flash: null, zc: 0.5, zw: 0.2, sp: 1, p: 0 });
+        bus.says = G;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // so keys play instead of typing in the chat box
+        const timers = new Set(), T = (ms, fn) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; }, clr = id => { clearTimeout(id); timers.delete(id); };
+        const dirs = ['up', 'down', 'left', 'right'], rnd = () => dirs[Math.floor(Math.random() * 4)];
         const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-        const answer = dir => {
-          if (G.phase !== 'round') return; clearTimeout(timer);
-          const r = G.rounds[G.i], ok = !r.trick && dir === r.dir;
-          if (ok) G.score++;
-          next(ok);
+        const tapGame = game === 'quickdraw' || game === 'sweetspot', live = () => G.tok === tok && G.phase && G.phase !== 'end';
+        const H = { swipe: () => {}, tap: () => {}, flick: () => false };
+        let sx = null, sy = null, ax = 0, ay = 0, lx = null, ly = null, tx = null, ty = null;
+        const resetFlick = () => { ax = ay = 0; lx = ly = null; };
+        // ---- the four games ----
+        const starts = {
+          says: () => {
+            G.rounds = [1.9, 1.7, 1.5, 1.35, 1.2, 1.1].map((time, i) => ({ dir: rnd(), time, trick: i === 3 || i === 5 ? Math.random() < 0.6 : false }));
+            let timer = 0;
+            const next = ok => {
+              if (G.i >= 0) { G.phase = ok ? 'hit' : 'miss'; if (ok) bus.hopReq = true; }
+              T(G.i >= 0 ? 520 : 0, () => {
+                G.i++; if (G.i >= G.rounds.length) return finish();
+                G.phase = 'round'; G.t0 = sec(); resetFlick(); const r = G.rounds[G.i];
+                timer = T(r.time * 1000, () => { if (G.phase !== 'round') return; if (r.trick) G.score++; next(!!r.trick); });   // a red arrow left alone is a win
+              });
+            };
+            H.swipe = dir => { if (G.phase !== 'round') return; clr(timer); const r = G.rounds[G.i], ok = !r.trick && dir === r.dir; if (ok) G.score++; next(ok); };
+            H.flick = () => G.phase === 'round';
+            next(true);
+          },
+          copycat: () => {
+            let len = 3, timer = 0;
+            const miss = () => { G.phase = 'miss'; T(800, finish); };
+            const step = () => {
+              if (G.k >= G.seq.length) { G.phase = 'input'; G.pos = 0; G.flash = null; timer = T(4000, miss); return; }
+              G.blank = false; T(600, () => { G.blank = true; T(200, () => { G.k++; step(); }); });
+            };
+            const show = () => { G.seq = []; for (let i = 0; i < len; i++) { let d; do d = rnd(); while (i && d === G.seq[i - 1] && Math.random() < 0.6); G.seq.push(d); } G.k = 0; G.phase = 'show'; step(); };
+            H.swipe = dir => {
+              if (G.phase !== 'input') return; clr(timer);
+              if (dir !== G.seq[G.pos]) return miss();
+              G.flash = { dir, t: sec() }; G.pos++;
+              if (G.pos < G.seq.length) { timer = T(4000, miss); return; }
+              G.best = len; G.phase = 'hit'; bus.hopReq = true;
+              if (len >= 7) return T(800, finish);
+              len++; T(900, show);
+            };
+            show();
+          },
+          quickdraw: () => {
+            let timer = 0;
+            const wait = () => {
+              G.i++; if (G.i >= 3) return finish();
+              G.phase = 'wait';
+              timer = T(1300 + Math.random() * 2000, () => { G.phase = 'go'; G.goAt = performance.now();
+                timer = T(2000, () => { G.phase = 'slow'; G.times.push(null); T(1000, wait); }); });
+            };
+            H.tap = () => {
+              if (G.phase === 'wait') { clr(timer); G.phase = 'early'; G.times.push(null); T(1100, wait); }
+              else if (G.phase === 'go') { clr(timer); G.lastMs = Math.round(performance.now() - G.goAt); G.times.push(G.lastMs); G.phase = 'result'; bus.hopReq = true; T(1200, wait); }
+            };
+            wait();
+          },
+          sweetspot: () => {
+            const zw = [0.24, 0.2, 0.16, 0.13, 0.11], sp = [0.8, 0.95, 1.1, 1.25, 1.4]; let timer = 0;
+            G.pos = () => { const ph = ((sec() - G.t0) * G.sp) % 2; return ph < 1 ? ph : 2 - ph; };
+            const round = () => {
+              G.i++; if (G.i >= 5) return finish();
+              G.zc = 0.22 + Math.random() * 0.56; G.zw = zw[G.i]; G.sp = sp[G.i]; G.phase = 'round'; G.t0 = sec();
+              timer = T(7000, () => { G.p = G.pos(); G.phase = 'miss'; T(800, round); });
+            };
+            H.tap = () => {
+              if (G.phase !== 'round') return; clr(timer); G.p = G.pos();
+              const ok = Math.abs(G.p - G.zc) <= G.zw / 2 + 0.012; if (ok) { G.score++; bus.hopReq = true; }
+              G.phase = ok ? 'hit' : 'miss'; T(800, round);
+            };
+            round();
+          }
         };
-        const next = ok => {
-          if (G.i >= 0) { G.phase = ok ? 'hit' : 'miss'; if (ok) bus.hopReq = true; }
-          setTimeout(() => {
-            G.i++;
-            if (G.i >= G.rounds.length) return finish();
-            G.phase = 'round'; G.t0 = performance.now() / 1000; ax = ay = 0; lx = ly = null;
-            const r = G.rounds[G.i];
-            timer = setTimeout(() => { if (G.phase === 'round') next(!!r.trick); if (r.trick && G.phase !== 'round') G.score++; }, r.time * 1000);   // a red arrow left alone counts as a win
-          }, G.i >= 0 ? 520 : 0);
+        // ---- input: swipes and taps anywhere on a phone; arrow keys, space, drags, flicks and clicks on a computer ----
+        const onKey = e => {
+          if (!live()) return;
+          const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
+          if (d && !tapGame) { e.preventDefault(); H.swipe(d); }
+          else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (tapGame && !e.repeat) H.tap(); }
         };
-        const onKey = e => { const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key]; if (d && G.phase === 'round') { e.preventDefault(); answer(d); } };
-        const onDown = e => { if (e.pointerType === 'touch') return; sx = e.clientX; sy = e.clientY; };
-        const onUp = e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = sy = null; if (Math.hypot(dx, dy) > 40) answer(dirOf(dx, dy)); };
-        let tx = null, ty = null;   // phones: swipe anywhere; the page and chat don't scroll while the game runs
-        const onTs = e => { const p = e.changedTouches[0]; tx = p.clientX; ty = p.clientY; };
-        const onTm = e => { if (G.phase && G.phase !== 'end' && e.cancelable) e.preventDefault(); };
-        const onTe = e => { if (tx === null) return; const p = e.changedTouches[0], dx = p.clientX - tx, dy = p.clientY - ty; tx = ty = null; if (Math.hypot(dx, dy) > 30) answer(dirOf(dx, dy)); };
-        const onMove = e => { if (e.pointerType !== 'mouse' || G.phase !== 'round' || sx !== null) return; if (lx !== null) { ax += e.clientX - lx; ay += e.clientY - ly; } lx = e.clientX; ly = e.clientY; if (Math.hypot(ax, ay) > 150) answer(dirOf(ax, ay)); };
-        addEventListener('keydown', onKey, true); addEventListener('touchstart', onTs, { passive: true }); addEventListener('touchmove', onTm, { passive: false }); addEventListener('touchend', onTe, { passive: true }); document.documentElement.classList.add('zb-saying'); addEventListener('pointerdown', onDown, { passive: true }); addEventListener('pointerup', onUp, { passive: true }); addEventListener('pointermove', onMove, { passive: true });
+        const onDown = e => { if (e.pointerType === 'touch' || !live()) return; if (tapGame) { if (e.button === 0) H.tap(); return; } sx = e.clientX; sy = e.clientY; };
+        const onUp = e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = sy = null; if (Math.hypot(dx, dy) > 40) H.swipe(dirOf(dx, dy)); };
+        const onMove = e => { if (e.pointerType !== 'mouse' || tapGame || sx !== null || !H.flick()) return; if (lx !== null) { ax += e.clientX - lx; ay += e.clientY - ly; } lx = e.clientX; ly = e.clientY; if (Math.hypot(ax, ay) > 150) { const d = dirOf(ax, ay); resetFlick(); H.swipe(d); } };
+        const onTs = e => { if (!live()) return; const p = e.changedTouches[0]; tx = p.clientX; ty = p.clientY; if (tapGame) H.tap(); };
+        const onTm = e => { if (live() && e.cancelable) e.preventDefault(); };   // the page and chat don't scroll while a game runs
+        const onTe = e => { if (tx === null) return; const p = e.changedTouches[0], dx = p.clientX - tx, dy = p.clientY - ty; tx = ty = null; if (live() && e.cancelable) e.preventDefault(); if (!tapGame && Math.hypot(dx, dy) > 30) H.swipe(dirOf(dx, dy)); };
+        const onClick = e => { if (live()) { e.preventDefault(); e.stopPropagation(); } };   // taps play the game; they don't follow links or open things
+        const L = [['keydown', onKey, true], ['touchstart', onTs, { passive: true }], ['touchmove', onTm, { passive: false }], ['touchend', onTe, { passive: false }],
+          ['pointerdown', onDown, { passive: true }], ['pointerup', onUp, { passive: true }], ['pointermove', onMove, { passive: true }], ['click', onClick, true]];
+        L.forEach(([n, f, o]) => addEventListener(n, f, o)); document.documentElement.classList.add('zb-saying');
+        const cleanup = () => { L.forEach(([n, f, o]) => removeEventListener(n, f, o)); timers.forEach(clearTimeout); timers.clear(); document.documentElement.classList.remove('zb-saying'); if (G.stop === stop) G.stop = null; };
+        const stop = () => { cleanup(); G.phase = ''; }; G.stop = stop;
         const finish = () => {
-          removeEventListener('keydown', onKey, true); removeEventListener('touchstart', onTs); removeEventListener('touchmove', onTm); removeEventListener('touchend', onTe); document.documentElement.classList.remove('zb-saying'); removeEventListener('pointerdown', onDown); removeEventListener('pointerup', onUp); removeEventListener('pointermove', onMove);
-          G.phase = 'end'; const n = G.score, of = G.rounds.length;
-          if (n === of) { confettiRain(70, ['#5ff4ff', '#60ff96', '#ffe254', '#ff5cd6']); bus.hopReq = true; }
-          x.say(n === of ? 'Perfect ' + n + '/' + of + '! Your reflexes are game-ready. 🏆' : n >= of - 2 ? n + '/' + of + '. Nice moves! One more round?' : n + '/' + of + '. That was the warm-up. Run it back?');
-          x.later(900, () => { x.say('Zolton designs play like this: motion, timing, feedback you can feel. Want to see more?'); x.chips(['play again', 'Show me his work', 'Send Zolton a message']); });
-          setTimeout(() => { if (bus.egg && bus.egg.def.id === 'nex') bus.egg = null; G.phase = ''; }, 3200);
+          cleanup(); G.phase = 'end'; let line, perfect = false;
+          if (game === 'says') { const n = G.score, of = G.rounds.length; perfect = n === of;
+            line = perfect ? 'Perfect ' + n + '/' + of + '! Your reflexes are game-ready. 🏆' : n >= of - 2 ? n + '/' + of + '. Nice moves! One more round?' : n + '/' + of + '. That was the warm-up. Run it back?'; }
+          else if (game === 'copycat') { const n = G.best; perfect = n >= 7;
+            line = perfect ? 'Seven in a row! A memory of steel. 🏆' : n ? 'You copied ' + n + ' in a row. Can you beat it?' : 'Sneaky arrows! Run it back?'; }
+          else if (game === 'quickdraw') { const ok = G.times.filter(v => v != null); G.ms = ok.length ? Math.min.apply(null, ok) : 0; perfect = ok.length === 3 && G.ms < 300;
+            line = !ok.length ? 'Too quick on the trigger! Try again?' : 'Best time: ' + G.ms + ' ms. ' + (G.ms < 260 ? 'Lightning reflexes. ⚡🏆' : G.ms < 360 ? 'Sharp! One more?' : 'Not bad. Want another shot?'); }
+          else { const n = G.score; perfect = n === 5;
+            line = perfect ? '5/5, right in the sweet spot every time. 🎯🏆' : n >= 3 ? n + '/5. Nice timing! One more?' : n + '/5. Timing is everything. Run it back?'; }
+          if (perfect) { confettiRain(70, ['#5ff4ff', '#60ff96', '#ffe254', '#ff5cd6']); bus.hopReq = true; }
+          x.say(line);
+          x.later(900, () => { if (G.tok !== tok) return; x.say('Zolton designs play like this: motion, timing, feedback you can feel. Want to see more?'); x.chips(['play again', 'another game', 'Show me his work', 'Send Zolton a message']); });
+          setTimeout(() => { if (G.tok !== tok) return; if (bus.egg && bus.egg.def.id === 'nex') bus.egg = null; G.phase = ''; }, 3200);
         };
-        x.say(matchMedia('(pointer: coarse)').matches ? 'Zoltbot Says! Swipe the way my arrow points, anywhere on the screen. Red arrow? Don’t move. 🎮' : 'Zoltbot Says! Follow my arrows: flick your mouse or use the arrow keys. Red arrow? Don’t move. 🎮');
-        setTimeout(() => next(true), 3900);
+        const phone = matchMedia('(pointer: coarse)').matches;
+        x.say({
+          says: phone ? 'Zoltbot Says! Swipe the way my arrow points, anywhere on the screen. Red arrow? Don’t move. 🎮' : 'Zoltbot Says! Follow my arrows: flick your mouse or use the arrow keys. Red arrow? Don’t move. 🎮',
+          copycat: phone ? 'Copycat! Watch my arrows, then swipe them back in the same order. It gets longer every round. 🧠' : 'Copycat! Watch my arrows, then repeat them with the arrow keys (or click and drag). It gets longer every round. 🧠',
+          quickdraw: phone ? 'Quick Draw! When my screen says TAP, tap anywhere as fast as you can. Not before! ⚡' : 'Quick Draw! When my screen says TAP, click anywhere or hit space as fast as you can. Not before! ⚡',
+          sweetspot: phone ? 'Sweet Spot! Tap anywhere when the white marker is in the green zone. Five rounds, each one trickier. 🎯' : 'Sweet Spot! Click or hit space when the white marker is in the green zone. Five rounds, each one trickier. 🎯'
+        }[game]);
+        T(3900, starts[game]);
       } },
     { id: 'night', re: /^(night\s*mode|lights?\s*off|good\s*evening)$/, dur: 3, col: [190, 215, 255],   // switches the site to night and stays there
       face: (g) => { [-1, 1].forEach(s => { const ex = 256 + s * 112; g.beginPath(); g.arc(ex, 150, 62, 0, 6.283); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(ex + 30, 132, 56, 0, 6.283); g.fill(); g.globalCompositeOperation = 'source-over'; }); },
@@ -1043,7 +1158,7 @@
     { id: 'bored', re: /^(i'?m\s+|i\s+am\s+)?(so\s+)?bored$/,
       run: x => { const c = CASES_LIST[Math.floor(Math.random() * CASES_LIST.length)]; x.say('Try this one:'); x.link(c[0], c[1]); } }
   ];
-  const eggFor = text => { const t = text.toLowerCase().replace(/[’']/g, "'").replace(/[.!?…]+$/, '').trim(); return EGGS.find(e => e.re.test(t) && (!e.when || e.when())); };
+  const eggFor = text => { const t = text.toLowerCase().replace(/[’']/g, "'").replace(/[.!?…]+$/, '').trim(); const e = EGGS.find(e => e.re.test(t) && (!e.when || e.when())); if (e) eggText = t; return e; };
   function playEgg(egg, x) {
     bus.egg = egg.dur ? { def: egg, t0: performance.now() / 1000, x } : null;
     if (egg.dur) bus.talkUntil = 0;
