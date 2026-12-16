@@ -671,6 +671,7 @@
     oura: 'A ring that knows how well you slept.', openart: 'An AI art studio. It might get me painting.',
     stapler: 'The last one: think Office Space, think red, think office supplies.' };
   const found = new Set(); let guessUntil = 0;
+  const says = { phase: '', i: -1, score: 0, t0: 0, rounds: [] };   // state for the Zoltbot Says game
   try { JSON.parse(localStorage.getItem('zbEggsFound') || '[]').forEach(id => found.add(id)); } catch (e) {}
   const saveFound = () => { try { localStorage.setItem('zbEggsFound', JSON.stringify(Array.from(found))); } catch (e) {} };
   function confettiRain(n, colors) {   // confetti dropping from the top of the screen
@@ -878,7 +879,70 @@
       move: (b, h, u) => { if (u > 0.9) b.position.y += Math.abs(Math.sin((u - 0.9) * 9)) * 0.2 * Math.max(0, 1 - (u - 0.9) / 1.7); },
       run: x => x.later(900, () => { pageBounce(); x.say('Popping. Happy now?'); }) },
     { id: 'life', re: /meaning\s+of\s+life/, dur: 3, face: (g) => txt(g, '42', 170, 165), run: x => x.say('42, but good design is a close second.') },
-    { id: 'dark', re: /^(dark\s*mode|night\s*mode|lights?\s*off)$/, dur: 3.4, col: [190, 215, 255],
+    // "nex": Zoltbot Says. A ten-second motion game: follow his arrows with a swipe, a mouse flick or the arrow keys; red means don't move
+    { id: 'nex', re: /^(nex|nex\s*playground|play\s*nex|game\s*on|let'?s\s*play|play\s*again|zoltbot\s*says|simon\s*says)$/, dur: 30, col: [95, 244, 255],
+      face: (g, W, H, c, t) => {
+        const G = says, now = performance.now() / 1000;
+        const arrow = (dir, col, size) => { g.save(); g.translate(256, 160); g.rotate({ up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[dir]); g.fillStyle = col;
+          g.beginPath(); g.moveTo(-size, -size * 0.32); g.lineTo(size * 0.15, -size * 0.32); g.lineTo(size * 0.15, -size * 0.75); g.lineTo(size, 0); g.lineTo(size * 0.15, size * 0.75); g.lineTo(size * 0.15, size * 0.32); g.lineTo(-size, size * 0.32); g.closePath(); g.fill(); g.restore(); };
+        if (G.phase === 'intro') { const n = 3 - Math.floor(now - G.t0 - 0.9); if (now - G.t0 < 0.9) txt(g, 'READY?', 92, 160, MONO); else txt(g, String(Math.max(1, n)), 190, 165, MONO); return; }
+        if (G.phase === 'round') { const r = G.rounds[G.i], left = 1 - (now - G.t0) / r.time;
+          arrow(r.dir, r.trick ? '#ff4a5a' : c, 120);
+          if (r.trick) { g.strokeStyle = '#ff4a5a'; g.lineWidth = 16; g.beginPath(); g.arc(256, 160, 138, 0, 6.283); g.stroke(); g.beginPath(); g.moveTo(158, 258); g.lineTo(354, 62); g.stroke(); }
+          g.fillStyle = c; g.fillRect(56, 300, 400 * Math.max(0, left), 10); return; }
+        if (G.phase === 'hit') { g.strokeStyle = '#60ff96'; g.lineWidth = 34; g.lineCap = 'round'; g.beginPath(); g.moveTo(170, 168); g.lineTo(232, 228); g.lineTo(350, 96); g.stroke(); return; }
+        if (G.phase === 'miss') { g.strokeStyle = '#ff4a5a'; g.lineWidth = 34; g.lineCap = 'round'; [[180, 80, 332, 232], [332, 80, 180, 232]].forEach(([a, b, x2, y2]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x2, y2); g.stroke(); }); return; }
+        if (G.phase === 'end') { g.font = '700 28px ' + MONO; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SCORE', 256, 70); txt(g, G.score + '/' + G.rounds.length, 150, 180, MONO); }
+      },
+      move: (b, h, u, m) => { if (says.phase === 'miss') h.rotation.y += Math.sin(u * 40) * 0.12 * (m || 1); },
+      run: x => {
+        const G = says, dirs = ['up', 'down', 'left', 'right'], rnd = () => dirs[Math.floor(Math.random() * 4)];
+        G.rounds = [1.9, 1.7, 1.5, 1.35, 1.2, 1.1].map((time, i) => ({ dir: rnd(), time, trick: i === 3 || i === 5 ? Math.random() < 0.6 : false }));
+        G.score = 0; G.i = -1; G.phase = 'intro'; G.t0 = performance.now() / 1000; bus.says = G;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // so the arrow keys play instead of moving the cursor in the chat box
+        let sx = null, sy = null, ax = 0, ay = 0, lx = null, ly = null, timer = 0;
+        const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        const answer = dir => {
+          if (G.phase !== 'round') return; clearTimeout(timer);
+          const r = G.rounds[G.i], ok = !r.trick && dir === r.dir;
+          if (ok) G.score++;
+          next(ok);
+        };
+        const next = ok => {
+          if (G.i >= 0) { G.phase = ok ? 'hit' : 'miss'; if (ok) bus.hopReq = true; }
+          setTimeout(() => {
+            G.i++;
+            if (G.i >= G.rounds.length) return finish();
+            G.phase = 'round'; G.t0 = performance.now() / 1000; ax = ay = 0; lx = ly = null;
+            const r = G.rounds[G.i];
+            timer = setTimeout(() => { if (G.phase === 'round') next(!!r.trick); if (r.trick && G.phase !== 'round') G.score++; }, r.time * 1000);   // a red arrow left alone counts as a win
+          }, G.i >= 0 ? 520 : 0);
+        };
+        const onKey = e => { const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key]; if (d && G.phase === 'round') { e.preventDefault(); answer(d); } };
+        const onDown = e => { if (e.pointerType === 'touch') return; sx = e.clientX; sy = e.clientY; };
+        const onUp = e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = sy = null; if (Math.hypot(dx, dy) > 40) answer(dirOf(dx, dy)); };
+        let tx = null, ty = null;   // phones: swipe anywhere; the page and chat don't scroll while the game runs
+        const onTs = e => { const p = e.changedTouches[0]; tx = p.clientX; ty = p.clientY; };
+        const onTm = e => { if (G.phase && G.phase !== 'end' && e.cancelable) e.preventDefault(); };
+        const onTe = e => { if (tx === null) return; const p = e.changedTouches[0], dx = p.clientX - tx, dy = p.clientY - ty; tx = ty = null; if (Math.hypot(dx, dy) > 30) answer(dirOf(dx, dy)); };
+        const onMove = e => { if (e.pointerType !== 'mouse' || G.phase !== 'round' || sx !== null) return; if (lx !== null) { ax += e.clientX - lx; ay += e.clientY - ly; } lx = e.clientX; ly = e.clientY; if (Math.hypot(ax, ay) > 150) answer(dirOf(ax, ay)); };
+        addEventListener('keydown', onKey, true); addEventListener('touchstart', onTs, { passive: true }); addEventListener('touchmove', onTm, { passive: false }); addEventListener('touchend', onTe, { passive: true }); document.documentElement.classList.add('zb-saying'); addEventListener('pointerdown', onDown, { passive: true }); addEventListener('pointerup', onUp, { passive: true }); addEventListener('pointermove', onMove, { passive: true });
+        const finish = () => {
+          removeEventListener('keydown', onKey, true); removeEventListener('touchstart', onTs); removeEventListener('touchmove', onTm); removeEventListener('touchend', onTe); document.documentElement.classList.remove('zb-saying'); removeEventListener('pointerdown', onDown); removeEventListener('pointerup', onUp); removeEventListener('pointermove', onMove);
+          G.phase = 'end'; const n = G.score, of = G.rounds.length;
+          if (n === of) { confettiRain(70, ['#5ff4ff', '#60ff96', '#ffe254', '#ff5cd6']); bus.hopReq = true; }
+          x.say(n === of ? 'Perfect ' + n + '/' + of + '! Your reflexes are game-ready. 🏆' : n >= of - 2 ? n + '/' + of + '. Nice moves! One more round?' : n + '/' + of + '. That was the warm-up. Run it back?');
+          x.later(900, () => { x.say('Zolton designs play like this: motion, timing, feedback you can feel. Want to see more?'); x.chips(['play again', 'Show me his work', 'Send Zolton a message']); });
+          setTimeout(() => { if (bus.egg && bus.egg.def.id === 'nex') bus.egg = null; G.phase = ''; }, 3200);
+        };
+        x.say(matchMedia('(pointer: coarse)').matches ? 'Zoltbot Says! Swipe the way my arrow points, anywhere on the screen. Red arrow? Don’t move. 🎮' : 'Zoltbot Says! Follow my arrows: flick your mouse or use the arrow keys. Red arrow? Don’t move. 🎮');
+        setTimeout(() => next(true), 3900);
+      } },
+    { id: 'night', re: /^(night\s*mode|lights?\s*off|good\s*evening)$/, dur: 3, col: [190, 215, 255],   // switches the site to night and stays there
+      face: (g) => { [-1, 1].forEach(s => { const ex = 256 + s * 112; g.beginPath(); g.arc(ex, 150, 62, 0, 6.283); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(ex + 30, 132, 56, 0, 6.283); g.fill(); g.globalCompositeOperation = 'source-over'; }); },
+      move: (b, h, u) => { h.rotation.x += 0.12 * clamp01(u / 0.6); },
+      run: x => { if (window.zbTheme) window.zbTheme.set(true); else document.documentElement.classList.add('zb-night'); x.say('Lights off. Welcome back to the night sky. 🌙'); } },
+    { id: 'dark', re: /^dark\s*mode$/, dur: 3.4, col: [190, 215, 255],
       face: (g, W, H, c, t, u) => {   // squinting: narrow slits that clench tighter each time the lights flip
         const flick = Math.abs(Math.sin(u * 8)); g.lineWidth = 16;
         [-1, 1].forEach(s => { const ex = 256 + s * 112, gap = 6 + 16 * flick; g.beginPath(); g.moveTo(ex - 62, 150 - gap); g.lineTo(ex + 62, 150 - gap + s * 8); g.stroke(); g.beginPath(); g.moveTo(ex - 62, 150 + gap); g.lineTo(ex + 62, 150 + gap - s * 4); g.stroke(); });
@@ -887,7 +951,7 @@
       run: x => { flickerTheme(); x.later(2600, () => x.say('Whoa, who’s playing with the light switch? Okay. Back to normal.')); x.later(3000, () => x.chips(['light mode', 'dark mode'])); } },
     { id: 'light', re: /^(light\s*mode|day\s*mode|lights?\s*on)$/, dur: 2.5, col: [255, 226, 84],
       face: (g, W, H, c, t) => { [-1, 1].forEach(s => { const ex = 256 + s * 112; g.beginPath(); g.arc(ex, 150, 36, 0, 6.283); g.fill(); g.lineWidth = 10; for (let k = 0; k < 8; k++) { const a = k * 0.785 + t; g.beginPath(); g.moveTo(ex + Math.cos(a) * 50, 150 + Math.sin(a) * 50); g.lineTo(ex + Math.cos(a) * 70, 150 + Math.sin(a) * 70); g.stroke(); } }); },
-      run: x => { if (window.zbTheme) window.zbTheme.set(false); x.say('Good morning, sunshine.'); } },
+      run: x => { if (window.zbTheme) window.zbTheme.set(false); else document.documentElement.classList.remove('zb-night'); x.say('Good morning, sunshine. ☀️'); } },
     { id: 'gold', re: /^show\s+me\s+the\s+gold$/, dur: 3.6, col: [255, 196, 60],
       face: (g, W, H, c, t, u) => { [-1, 1].forEach((s, i) => { const ex = 256 + s * 112, sp = u < 2.4 ? 14 - u * 4 : 0, ph = u < 2.4 ? u * sp + i : 0, rx = 62 * Math.max(0.12, Math.abs(Math.cos(ph))); g.beginPath(); g.ellipse(ex, 150, rx, 62, 0, 0, 6.283); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 7; g.beginPath(); g.ellipse(ex, 150, rx * 0.72, 44, 0, 0, 6.283); g.stroke(); if (rx > 30) txt(g, 'Z', 54, 152, FONT, ex); g.globalCompositeOperation = 'source-over'; }); },
       run: x => x.later(2500, () => { x.say('Jackpot! The real gold is in the Gold case study.'); x.link('See the Gold case study', '/gold'); }) },
@@ -1019,6 +1083,7 @@
   .zb-bsod p { margin: 0 0 1em; } .zb-bsod-s { font-size: .7em; opacity: .9; }
   html.zb-ludicrous .zb-pw-dock { filter: drop-shadow(0 0 14px rgba(255,70,70,.9)); }
   .zb-msg.zb-card { padding: 12px 14px; }
+  html.zb-saying, html.zb-saying body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
   .zb-card-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .zb-card-row a { font: 600 13px/1 system-ui, sans-serif; padding: 8px 12px; border-radius: 6px; text-decoration: none; background: rgba(255,255,255,.9); color: #1a2a3a; border: 1px solid rgba(0,0,0,.12); }
   .zb-msg.zb-tip { background: #fff8c4; color: #2a2500; border: 1px solid #d8c75a; border-radius: 10px; }
