@@ -2,8 +2,9 @@
 // then hands off to the 3D Explorer Edition model (mirror band, clear refracting prism).
 // Mount: <div data-zb-glass3d="hero">. Load with <script type="module" src=".../zb-glass-hero.js">.
 const T = 'https://cdn.jsdelivr.net/npm/three@0.186.1';
-const [THREE, {OBJLoader}, {RoomEnvironment}] = await Promise.all([
-  import(T + '/+esm'), import(T + '/examples/jsm/loaders/OBJLoader.js/+esm'), import(T + '/examples/jsm/environments/RoomEnvironment.js/+esm')]);
+const [THREE, {OBJLoader}, {RoomEnvironment}, BGU] = await Promise.all([
+  import(T + '/+esm'), import(T + '/examples/jsm/loaders/OBJLoader.js/+esm'), import(T + '/examples/jsm/environments/RoomEnvironment.js/+esm'),
+  import(T + '/examples/jsm/utils/BufferGeometryUtils.js/+esm')]);
 
 const BASE = new URL('.', import.meta.url).href;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,15 +53,16 @@ function scene(mount) {
   r.domElement.className = 'zbg-gl'; mount.appendChild(r.domElement);
   const sc = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(r);
-  sc.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture;
+  sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = 0.9;
   const cam = new THREE.PerspectiveCamera(POSE.fov || 26, 16 / 9, 0.1, 200);
-  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(-6, 10, 8); sc.add(key);
-  sc.add(new THREE.HemisphereLight(0xdff1ff, 0x404650, 0.6));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-6, 10, 8); sc.add(key);
+  const rim = new THREE.DirectionalLight(0xcfe8ff, 1.1); rim.position.set(8, 4, -10); sc.add(rim);
+  sc.add(new THREE.HemisphereLight(0xdff1ff, 0x30343c, 0.35));
   const M = {
-    band: new THREE.MeshPhysicalMaterial({color: 0xf4f6f9, metalness: 1, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04}),
-    black: new THREE.MeshPhysicalMaterial({color: 0x0e0f12, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.25, envMapIntensity: 0.55}),
+    band: new THREE.MeshPhysicalMaterial({color: 0xe9edf2, metalness: 1, roughness: 0.16, clearcoat: 0.5, clearcoatRoughness: 0.08}),
+    black: new THREE.MeshPhysicalMaterial({color: 0x121418, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.5}),
     pad: new THREE.MeshPhysicalMaterial({color: 0xc9ccd2, roughness: 0.35, transmission: 0.35, thickness: 0.2}),
-    prism: new THREE.MeshPhysicalMaterial({color: 0xffffff, metalness: 0, roughness: 0.02, transmission: 1, thickness: 0.6, ior: 1.52, attenuationColor: new THREE.Color(0xbfe6ff), attenuationDistance: 2.5, specularIntensity: 1, envMapIntensity: 1.4}),
+    prism: new THREE.MeshPhysicalMaterial({color: 0xeaf6ff, metalness: 0, roughness: 0, transmission: 1, transparent: true, opacity: 0.9, thickness: 0.35, ior: 1.5, dispersion: 0.4, iridescence: 0.25, attenuationColor: new THREE.Color(0x9fd4ff), attenuationDistance: 1.2, specularIntensity: 1, envMapIntensity: 1.6, side: THREE.DoubleSide}),
   };
   return {r, sc, cam, M, dispose() { r.dispose(); pm.dispose(); r.domElement.remove(); }};
 }
@@ -79,7 +81,9 @@ async function build(mount) {
     if (!m.isMesh) return;
     const n = m.name;
     m.material = /Viewfinder/.test(n) ? S.M.prism : /Silver|Nosewire_Cube\.000/.test(n) ? S.M.band : /Nosewire_Plastic/.test(n) ? S.M.pad : S.M.black;
-    m.geometry.computeVertexNormals();
+    let g = m.geometry; g.deleteAttribute('normal'); g.deleteAttribute('uv');
+    g = BGU.mergeVertices(g, 1e-4);
+    m.geometry = BGU.toCreasedNormals(g, /Viewfinder/.test(n) ? 0.35 : 0.6);
   });
   const box = new THREE.Box3().setFromObject(obj); obj.position.sub(box.getCenter(new THREE.Vector3()));
   const pivot = new THREE.Group(); pivot.add(obj); S.sc.add(pivot);
