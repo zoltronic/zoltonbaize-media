@@ -8,7 +8,7 @@ const [THREE, {OBJLoader}, {RoomEnvironment}, BGU] = await Promise.all([
 
 const BASE = new URL('.', import.meta.url).href;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let POSE = {az: 140, el: -22, d: 15.5};            // matches the angle of the drawing
+let POSE = {az: 160, el: -16, roll: 6, d: 12};            // matches the angle of the drawing
 const DRAW_MS = 2600, FILL_MS = 500, HAND_MS = 1100;
 
 function css() {
@@ -90,7 +90,7 @@ async function build(mount) {
 
   // camera sits at the drawing's angle; the model turns in front of it
   const a = POSE.az * Math.PI / 180, e = POSE.el * Math.PI / 180;
-  S.cam.position.set(Math.sin(a) * Math.cos(e) * POSE.d, Math.sin(e) * POSE.d, Math.cos(a) * Math.cos(e) * POSE.d); S.cam.lookAt(0, 0, 0);
+  S.cam.position.set(Math.sin(a) * Math.cos(e) * POSE.d, Math.sin(e) * POSE.d, Math.cos(a) * Math.cos(e) * POSE.d); S.cam.lookAt(0, 0, 0); S.cam.rotateZ((POSE.roll || 0) * Math.PI / 180);
 
   // fit: shift and scale the projection so the model's outline lands on the drawing's outline
   const pos = []; obj.updateMatrixWorld(true);
