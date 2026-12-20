@@ -59,9 +59,9 @@ function scene(mount) {
   const rim = new THREE.DirectionalLight(0xcfe8ff, 1.1); rim.position.set(8, 4, -10); sc.add(rim);
   sc.add(new THREE.HemisphereLight(0xdff1ff, 0x30343c, 0.35));
   const M = {
-    band: new THREE.MeshPhysicalMaterial({color: 0xe9edf2, metalness: 1, roughness: 0.16, clearcoat: 0.5, clearcoatRoughness: 0.08}),
-    black: new THREE.MeshPhysicalMaterial({color: 0x121418, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.5}),
-    pad: new THREE.MeshPhysicalMaterial({color: 0xc9ccd2, roughness: 0.35, transmission: 0.35, thickness: 0.2}),
+    band: new THREE.MeshPhysicalMaterial({color: 0xe9edf2, metalness: 1, roughness: 0.16, clearcoat: 0.5, clearcoatRoughness: 0.08, side: THREE.DoubleSide}),
+    black: new THREE.MeshPhysicalMaterial({color: 0x121418, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.5, side: THREE.DoubleSide}),
+    pad: new THREE.MeshPhysicalMaterial({color: 0xc9ccd2, roughness: 0.35, transmission: 0.35, thickness: 0.2, side: THREE.DoubleSide}),
     prism: new THREE.MeshPhysicalMaterial({color: 0xeaf6ff, metalness: 0, roughness: 0, transmission: 1, transparent: true, opacity: 0.9, thickness: 0.35, ior: 1.5, dispersion: 0.4, iridescence: 0.25, attenuationColor: new THREE.Color(0x9fd4ff), attenuationDistance: 1.2, specularIntensity: 1, envMapIntensity: 1.6, side: THREE.DoubleSide}),
   };
   return {r, sc, cam, M, dispose() { r.dispose(); pm.dispose(); r.domElement.remove(); }};
