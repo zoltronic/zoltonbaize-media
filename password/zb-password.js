@@ -366,7 +366,8 @@
           const cx = Math.min(innerWidth / 2, Math.max(s * 0.62 + 4, innerWidth * 0.3));   // left of centre: his Chat bubble sits to his right
           return [cx - s / 2, (top + q.top) / 2 - s * 0.46];   // in the gap
         }
-        if (hd.right + s * 0.75 <= room) return [hd.right - s * 0.12, hd.top + hd.height / 2 - s * 0.5];
+        const xr = Math.max(hd.right, pp ? pp.right : 0);   // About: the line under the heading is the wider one, so clear that too
+        if (xr + s * 0.75 <= room) return [xr > hd.right ? xr + s * 0.04 : hd.right - s * 0.12, hd.top + hd.height / 2 - s * 0.5];
         const q = pp || hd; return [Math.min(q.right + 24 - s * 0.22, room - s * 0.8), hd.bottom - s * 0.16];   // under the heading, right of the copy
       }
       if (mobile) return [r.left + r.width / 2 - s / 2, r.top - s * (document.documentElement.classList.contains('zb-kb') ? 0.84 : 0.7)];   // keyboard up: hover just above the compact card
