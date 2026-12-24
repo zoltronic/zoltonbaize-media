@@ -133,10 +133,10 @@
   .zb-pw-dock.zb-hero-wait { opacity: 0; pointer-events: none; }
   .zb-pw-dock.zb-in-hero .zb-pw-bubble { left: auto; right: 84%; top: 16%; width: max-content; white-space: nowrap; border-radius: 18px 18px 6px 18px; transform-origin: 100% 100%; }
   @media (max-width: 819px) { .zb-pw-dock.zb-late.zb-in-hero .zb-pw-bubble { left: 0; right: 0; top: -2%; bottom: auto; height: auto; margin: 0 auto; border-radius: 18px; transform-origin: 50% 100%; } }
-  @media (max-width: 819px) { .zb-pw-dock.zb-late { width: 190px; height: 190px; } .zb-pw-dock.zb-late .zb-pw-bubble { left: 0; right: 0; top: -6%; margin: 0 auto; width: max-content; white-space: nowrap; border-radius: 18px; transform-origin: 50% 100%; } }
+  @media (max-width: 819px) { .zb-pw-dock.zb-late, .zb-pw-dock.zb-contact { width: 190px; height: 190px; } .zb-pw-dock.zb-late .zb-pw-bubble { left: 0; right: 0; top: -6%; margin: 0 auto; width: max-content; white-space: nowrap; border-radius: 18px; transform-origin: 50% 100%; } }
   /* light mode: a white robot on the near-white page needs an outline, so a sky-blue edge and glow */
-  :root:not(.zb-night) .zb-pw-dock.zb-late canvas { filter: drop-shadow(0 0 1px rgba(40,130,210,.7)) drop-shadow(0 8px 20px rgba(90,170,240,.55)); }
-  :root:not(.zb-night) .zb-pw-dock.zb-late .zb-pw-bubble { box-shadow: 0 6px 18px -6px rgba(60,150,230,.5); border-color: rgba(60,150,230,.3); }
+  :root:not(.zb-night) .zb-pw-dock.zb-late canvas, :root:not(.zb-night) .zb-pw-dock.zb-contact canvas { filter: drop-shadow(0 0 1px rgba(40,130,210,.7)) drop-shadow(0 8px 20px rgba(90,170,240,.55)); }
+  :root:not(.zb-night) .zb-pw-dock.zb-late .zb-pw-bubble, :root:not(.zb-night) .zb-pw-dock.zb-contact .zb-pw-bubble { box-shadow: 0 6px 18px -6px rgba(60,150,230,.5); border-color: rgba(60,150,230,.3); }
   .zb-puff { position: fixed; z-index: 5; width: 260px; height: 160px; margin: -80px 0 0 -130px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,.6) 45%, rgba(255,255,255,0)); opacity: 0; transform: scale(.4); }
   .zb-night .zb-puff { background: radial-gradient(closest-side, rgba(150,175,210,.7), rgba(120,145,185,.35) 45%, rgba(120,145,185,0)); }
   .zb-puff.go { animation: zb-puff 1.4s cubic-bezier(.2,.8,.2,1) forwards; }
@@ -145,7 +145,7 @@
   .zb-pw-dock:focus-visible { outline: 2px solid #0A5C86; outline-offset: -20px; }
   /* The 3D canvas overhangs the dock on every side so banking rotors, the flame and the exhaust are never cropped */
   .zb-pw-dock canvas { position: absolute; left: -35%; top: -30%; width: 170%; height: 170%; display: block; pointer-events: none; }
-  .zb-pw-dock.zb-comic canvas, :root:not(.zb-night) .zb-pw-dock.zb-late.zb-comic canvas { filter: drop-shadow(2.5px 1px 0 rgba(255,64,110,.5)) drop-shadow(-2px -1px 0 rgba(0,180,255,.45)); }
+  .zb-pw-dock.zb-comic canvas, :root:not(.zb-night) .zb-pw-dock.zb-late.zb-comic canvas, :root:not(.zb-night) .zb-pw-dock.zb-contact.zb-comic canvas { filter: drop-shadow(2.5px 1px 0 rgba(255,64,110,.5)) drop-shadow(-2px -1px 0 rgba(0,180,255,.45)); }
   .zb-pw-bubble { position: absolute; left: 76%; top: 26%; white-space: nowrap; padding: 9px 14px; border-radius: 18px 18px 18px 6px; font: 600 13px system-ui, -apple-system, sans-serif; color: var(--zb-ink);
     opacity: 0; transform: translateY(6px) scale(.96); transform-origin: 0 100%; transition: opacity 300ms var(--zb-ease), transform 300ms var(--zb-ease); pointer-events: none; }
   .zb-pw-bubble.on { opacity: 1; transform: none; }
@@ -165,6 +165,9 @@
   .zb-pw-dock.zb-in-hero .zb-pw-bubble.zb-b2 { top: auto; bottom: 62%; }
   /* phones: he sits left of centre and the bubble sits beside his face, clear of the light/dark toggle (it used to hide the word "chat") */
   @media (max-width: 819px) { .zb-pw-dock.zb-late .zb-pw-bubble.zb-b2, .zb-pw-dock.zb-late.zb-in-hero .zb-pw-bubble.zb-b2 { left: 80%; right: auto; top: 22%; bottom: auto; margin: 0; border-radius: 18px 18px 18px 6px; transform-origin: 0 100%; } }
+  /* About (contact card, not late): phones get the same small dock and side bubble; the greeting wraps, the button never does */
+  .zb-b-cta { white-space: nowrap; }
+  @media (max-width: 819px) { .zb-pw-dock.zb-contact .zb-pw-bubble.zb-b2 { left: 80%; right: auto; top: 22%; bottom: auto; margin: 0; width: max-content; max-width: 168px; white-space: normal; line-height: 1.3; border-radius: 18px 18px 18px 6px; transform-origin: 0 100%; } }
   .zb-chat { position: fixed; z-index: 5; width: 340px; display: flex; flex-direction: column; color: var(--zb-ink); font: 14px/1.45 system-ui, -apple-system, sans-serif;
     opacity: 0; transform: translateY(10px) scale(.98); pointer-events: none; transition: opacity 300ms var(--zb-ease), transform 300ms var(--zb-ease); }
   .zb-chat.open { opacity: 1; transform: none; pointer-events: auto; }
@@ -338,6 +341,7 @@
   // He and his chat live in the page's own layer (inside .page_root, under its nav at z-index 20), so the nav always stays on top
   const LAYER = (CONTACT && document.querySelector('.page_root')) || document.body;
   LAYER.appendChild(dock);
+  if (CONTACT && !LATE) dock.classList.add('zb-contact');   // About: the contact card at the end of the page
   // The dock follows its anchor: the card's top-right corner, or the top of the chat panel when it is open.
   (function follow() {
     let cx = null, cy = null, last = performance.now();
@@ -349,10 +353,14 @@
       if (chatUp) { const p = chat.el.getBoundingClientRect(), k = chatScale(mobile); return [p.left + p.width / 2 - s / 2, p.top - s * k * 0.22 - s / 2]; }
       if (HERO && !bus.arrived) return heroSpot(s, mobile);
       if (LATE && !bus.arrived) return [innerWidth * 0.62 - s / 2, innerHeight + s * 0.55];   // waiting below the screen, in the clouds
-      if (LATE && !(bus.chatOpen && chat && !chat.el.classList.contains('zb-peek'))) {   // landed: just past the end of the Contact heading, kept on screen
+      if (CONTACT && !chatUp) {   // landed (or About, which has no late arrival): just past the end of the Contact heading, kept on screen
         // where the text really ends (the heading box is full width): beside the heading if there's room, else beside the line under it
         const textBox = el => { if (!el) return null; const rg = document.createRange(); rg.selectNodeContents(el); const b = rg.getBoundingClientRect(); return b.width ? b : el.getBoundingClientRect(); };
         const room = innerWidth - (mobile ? 8 : 170), hd = textBox(host.querySelector('h1, h2, h3')), pp = textBox(host.querySelector('p'));
+        if (mobile && !LATE) {   // About on phones: the card is the last thing on the page, so there's no room above it; he waits just under it, bubble beside him
+          const cx = Math.min(innerWidth / 2, Math.max(s * 0.62 + 4, innerWidth * 0.3));
+          return [cx - s / 2, r.bottom + s * 0.08];
+        }
         if (mobile || !hd) {   // phones: centred in the gap between the logo strip and the Contact heading, bubble above his head
           const q = (hd || host.getBoundingClientRect()), sb = document.querySelector('.zbx-strip'), top = sb ? sb.getBoundingClientRect().bottom : q.top - 170;
           const cx = Math.min(innerWidth / 2, Math.max(s * 0.62 + 4, innerWidth * 0.3));   // left of centre: his Chat bubble sits to his right
@@ -430,9 +438,13 @@
   function showBubble() {
     if (!bubble) return; bubble.classList.add('on');
     if (nudged || !bubble.classList.contains('zb-b2')) return; nudged = true;
-    setTimeout(() => { if (!bubble.classList.contains('on') || (window.__zbBus && window.__zbBus.chatOpen)) return;
-      const b = window.__zbBus; if (b) { b.mood = 'happy'; b.moodUntil = performance.now() / 1000 + 1.4; b.hopReq = true; }
-      bubble.classList.add('zb-nudge'); setTimeout(() => bubble.classList.remove('zb-nudge'), 1000); }, 4500);
+    let seen = 0;   // About loads him at the end of a long page: wait until he's actually on screen, then a beat more
+    const tryNudge = () => { const b = window.__zbBus; if (!bubble.classList.contains('on') || (b && b.chatOpen)) return;
+      if (b && !b.onscreen) { seen = 0; return setTimeout(tryNudge, 800); }
+      if (!seen) { seen = 1; return setTimeout(tryNudge, 2600); }
+      if (b) { b.mood = 'happy'; b.moodUntil = performance.now() / 1000 + 1.4; b.hopReq = true; }
+      bubble.classList.add('zb-nudge'); setTimeout(() => bubble.classList.remove('zb-nudge'), 1000); };
+    setTimeout(tryNudge, 1900);
   }
   if (CHAT) {
     bubble = document.createElement('div'); bubble.className = 'zb-pw-bubble zb-glass';
