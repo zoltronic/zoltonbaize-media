@@ -149,6 +149,24 @@
   .zb-pw-bubble { position: absolute; left: 76%; top: 26%; white-space: nowrap; padding: 9px 14px; border-radius: 18px 18px 18px 6px; font: 600 13px system-ui, -apple-system, sans-serif; color: var(--zb-ink);
     opacity: 0; transform: translateY(6px) scale(.96); transform-origin: 0 100%; transition: opacity 300ms var(--zb-ease), transform 300ms var(--zb-ease); pointer-events: none; }
   .zb-pw-bubble.on { opacity: 1; transform: none; }
+  /* Dec 2026: testers didn't know he was tappable. The bubble is now clickable (it used to let taps fall through) and carries a real-looking
+     Chat button; it lifts on hover, presses on tap, and nudges once a few seconds after it appears. */
+  .zb-pw-bubble.on { pointer-events: auto; cursor: pointer; }
+  .zb-pw-bubble.zb-b2 { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 11px 12px 12px 14px; }
+  .zb-b-cta { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 15px 0 11px; border-radius: 999px; background: #06222F; color: #EAFBF6; font: 600 13px/1 system-ui, -apple-system, sans-serif; transition: transform 200ms var(--zb-ease), box-shadow 200ms var(--zb-ease); }
+  .zb-b-cta i { font-size: 17px; line-height: 1; }
+  .zb-night .zb-b-cta { background: #EAF6FD; color: #07283D; }
+  @media (hover: hover) { .zb-pw-dock:hover .zb-pw-bubble.on { transform: translateY(-3px); } .zb-pw-dock:hover .zb-b-cta { box-shadow: 0 8px 18px -8px rgba(6,34,47,.6); } }
+  .zb-pw-dock:active .zb-b-cta { transform: scale(.96); }
+  .zb-pw-bubble.zb-nudge { animation: zb-nudge 900ms var(--zb-ease) 1; }
+  @keyframes zb-nudge { 0%, 100% { transform: none; } 30% { transform: translateY(-7px) scale(1.05); } 62% { transform: translateY(1px) scale(.99); } }
+  @media (prefers-reduced-motion: reduce) { .zb-pw-bubble.zb-nudge { animation: none; } }
+  /* hero: the taller bubble grows up from his side, clear of the headline */
+  .zb-pw-dock.zb-in-hero .zb-pw-bubble.zb-b2 { top: auto; bottom: 62%; }
+  /* phones: he sits left of centre and the bubble sits beside his face, clear of the light/dark toggle (it used to hide the word "chat") */
+  /* phones, landed at Contact: above his head, growing upward */
+  @media (max-width: 819px) { .zb-pw-dock.zb-late:not(.zb-in-hero) .zb-pw-bubble.zb-b2 { top: auto; bottom: 94%; } }
+  @media (max-width: 819px) { .zb-pw-dock.zb-late.zb-in-hero .zb-pw-bubble.zb-b2 { left: 80%; right: auto; top: 22%; bottom: auto; margin: 0; border-radius: 18px 18px 18px 6px; transform-origin: 0 100%; } }
   .zb-chat { position: fixed; z-index: 5; width: 340px; display: flex; flex-direction: column; color: var(--zb-ink); font: 14px/1.45 system-ui, -apple-system, sans-serif;
     opacity: 0; transform: translateY(10px) scale(.98); pointer-events: none; transition: opacity 300ms var(--zb-ease), transform 300ms var(--zb-ease); }
   .zb-chat.open { opacity: 1; transform: none; pointer-events: auto; }
@@ -353,14 +371,15 @@
       const hb = h1 ? rg.getBoundingClientRect() : HERO_EL.getBoundingClientRect(), r = HERO_EL.getBoundingClientRect(), k = heroScale(mobile);
       if (mobile) {   // phones: centred just above the eyebrow, moving with the hero, so he scrolls up and out of view with it
         const first = HERO_EL.querySelector('.label-mono, h1') || h1, top = first ? first.getBoundingClientRect().top : hb.top;
-        return [innerWidth / 2 - s / 2, top - s * k * 0.5 - 14 - s / 2];
+        const cx = Math.min(innerWidth / 2, Math.max(s * k * 0.5 + 4, innerWidth * 0.28));   // left of centre: his bubble sits to his right
+        return [cx - s / 2, top - s * k * 0.5 - 14 - s / 2];
       }
       // his centre: clear of the headline, in the open sky on the right, leaving room for his speech bubble
       const mid = Math.min(Math.max(hb.right + s * k * 0.78, r.left + r.width * 0.68), innerWidth - s * k * 0.62 - 24);   // bubble sits above him here
       return [mid - s / 2, hb.top + hb.height / 2 - s / 2 - s * 0.08];
     }
     const num = (v, d) => (v != null && isFinite(v) ? +v : d) * (window.ZB_BOT_SIZE != null && isFinite(window.ZB_BOT_SIZE) ? +window.ZB_BOT_SIZE : 1);   // Draft Controls: Work · Zoltbot · His size
-    function heroScale(mobile) { return num(window.ZB_BOT_HERO_SCALE, mobile ? 1.3 : 1.65); }
+    function heroScale(mobile) { return num(window.ZB_BOT_HERO_SCALE, mobile ? 1.1 : 1.65); }   // phones 1.3 -> 1.1 so his Chat bubble fits beside him
     function chatScale(mobile) { return num(window.ZB_BOT_CHAT_SCALE, mobile ? 0.9 : 1.02); }
     function baseScale(mobile) { return CONTACT ? num(window.ZB_BOT_SCALE, mobile ? 1.1 : 1.25) : 1; }   // Work Contact panel, About
     let sc = 1;   // his scale: big in the hero, normal elsewhere, a speck at the start of the fly-in
@@ -405,12 +424,23 @@
     }
     requestAnimationFrame(step);
   })();
-  let bubble = null;
+  let bubble = null, nudged = false;
+  // greeting + a Chat button (the whole bubble opens the chat: it sits inside his button)
+  function setBubble(greet) { if (!bubble) return; bubble.classList.add('zb-b2'); bubble.innerHTML = '<span class="zb-b-t"></span><span class="zb-b-cta" aria-hidden="true"><i class="ph ph-chat-circle-dots"></i>Chat with me</span>'; bubble.firstChild.textContent = greet; }
+  // show it; the first time, nudge it once a few seconds later if the chat hasn't been opened (he hops, the bubble bounces)
+  function showBubble() {
+    if (!bubble) return; bubble.classList.add('on');
+    if (nudged || !bubble.classList.contains('zb-b2')) return; nudged = true;
+    setTimeout(() => { if (!bubble.classList.contains('on') || (window.__zbBus && window.__zbBus.chatOpen)) return;
+      const b = window.__zbBus; if (b) { b.mood = 'happy'; b.moodUntil = performance.now() / 1000 + 1.4; b.hopReq = true; }
+      bubble.classList.add('zb-nudge'); setTimeout(() => bubble.classList.remove('zb-nudge'), 1000); }, 4500);
+  }
   if (CHAT) {
     bubble = document.createElement('div'); bubble.className = 'zb-pw-bubble zb-glass';
-    bubble.textContent = HERO ? 'Hi, I’m Zoltbot! Want to chat?' : LATE ? 'Sorry I’m late! Want to chat?' : CONTACT ? 'Say hi? Have a question?' : 'Need access? Have a question?';
+    if (HERO || CONTACT) setBubble(HERO ? 'Hi, I’m Zoltbot!' : LATE ? 'Sorry I’m late!' : 'Say hi? Have a question?');
+    else bubble.textContent = 'Need access? Have a question?';
     dock.appendChild(bubble);
-    if (!LATE) setTimeout(() => bubble.classList.add('on'), 1400);
+    if (!LATE) setTimeout(showBubble, 1400);
   }
   // ---------- Password pages: his speech bubble with a Request access button in it ----------
   // The question opens the chat as usual; the button opens it straight into the access-request questions for this case study.
@@ -468,7 +498,7 @@
       bus.flyDone = false; bus.flyT0 = performance.now();
     }
     if (HERO) {
-      bus.onFlyDone = () => { bus.mood = 'happy'; bus.moodUntil = performance.now() / 1000 + 2; bus.hopReq = true; if (bubble) setTimeout(() => { if (!bus.chatOpen && !bus.arrived) bubble.classList.add('on'); }, 500); };
+      bus.onFlyDone = () => { bus.mood = 'happy'; bus.moodUntil = performance.now() / 1000 + 2; bus.hopReq = true; if (bubble) setTimeout(() => { if (!bus.chatOpen && !bus.arrived) showBubble(); }, 500); };
       dock.classList.add('zb-hero-wait');
       const splashGone = () => !document.getElementById('zb-splash') && !document.documentElement.classList.contains('zb-splash-pending');
       const t0 = performance.now(), poll = () => { if (splashGone() || performance.now() - t0 > 9000) setTimeout(startFly, 250); else setTimeout(poll, 120); };
@@ -480,14 +510,14 @@
     const arrive = () => {
       if (bus.arrived) return;
       bus.arrived = true; dock.classList.remove('zb-waiting'); dock.removeAttribute('aria-hidden'); if (CHAT) dock.tabIndex = 0;
-      if (HERO) { if (bubble) bubble.textContent = 'Caught up with you! Want to chat?'; }   // he follows you down from the hero
+      if (HERO) setBubble('Caught up with you!');   // he follows you down from the hero
       else {
         const puff = document.createElement('div'); puff.className = 'zb-puff';
         puff.style.left = (innerWidth * 0.62) + 'px'; puff.style.top = (innerHeight - 30) + 'px';
         document.body.appendChild(puff); requestAnimationFrame(() => puff.classList.add('go')); setTimeout(() => puff.remove(), 1600);
       }
       bus.mood = 'happy'; bus.moodUntil = performance.now() / 1000 + 2; bus.hopReq = true;
-      if (bubble) setTimeout(() => { if (!bus.chatOpen) bubble.classList.add('on'); }, 900);
+      if (bubble) setTimeout(() => { if (!bus.chatOpen) showBubble(); }, 900);
     };
     const wait = () => { const v = window.ZB_BOT_LATE; return v != null && isFinite(v) ? +v : 6000; };
     const io = new IntersectionObserver(es => {
@@ -498,7 +528,7 @@
     io.observe(foot);
     // replay (tuning panel): back into the clouds, and the wait starts again if the footer is on screen
     window.zbBotReplay = () => {
-      if (HERO) { bus.arrived = false; if (bubble) { bubble.classList.remove('on'); bubble.textContent = 'Hi, I’m Zoltbot! Want to chat?'; } if (chat && bus.chatOpen && chat.close) chat.close(); startFly(); clearTimeout(timer); io.unobserve(foot); io.observe(foot); return; }
+      if (HERO) { bus.arrived = false; if (bubble) { bubble.classList.remove('on'); setBubble('Hi, I’m Zoltbot!'); } if (chat && bus.chatOpen && chat.close) chat.close(); startFly(); clearTimeout(timer); io.unobserve(foot); io.observe(foot); return; }
       bus.arrived = false; bus.teleport = true; dock.classList.add('zb-waiting'); dock.tabIndex = -1; if (bubble) bubble.classList.remove('on');
       if (chat && bus.chatOpen && chat.close) chat.close();
       clearTimeout(timer); io.unobserve(foot); io.observe(foot);
