@@ -21,7 +21,7 @@
     '.zb-work-hint{margin:-14px 0 30px;max-width:44em;font:400 16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;color:var(--_zb-mode---mode--muted,#2a5570)}',
     '.zb-work-hint button{appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;font-weight:700;color:var(--_zb-mode---mode--live,#017465);text-decoration:underline;text-underline-offset:3px;cursor:pointer}',
     '.zb-work-hint button:focus-visible,.zb-ask:focus-visible{outline:2px solid var(--_zb-mode---mode--accent,#0A5C86);outline-offset:3px;border-radius:6px}',
-    'button.zb-ask{appearance:none;border:0;background:transparent;font:inherit;cursor:pointer}',
+    'button.zb-ask{appearance:none;-webkit-appearance:none;border:0;background:transparent;cursor:pointer}',
     '.zb-ask{display:inline-flex!important;align-items:center;gap:8px}',
     '.zb-ask i{font-size:19px;line-height:1}',
     // phones: three buttons don't fit on one line in the hero, so "Get in touch" steps out there (Contact is in the bottom bar)

@@ -164,9 +164,7 @@
   /* hero: the taller bubble grows up from his side, clear of the headline */
   .zb-pw-dock.zb-in-hero .zb-pw-bubble.zb-b2 { top: auto; bottom: 62%; }
   /* phones: he sits left of centre and the bubble sits beside his face, clear of the light/dark toggle (it used to hide the word "chat") */
-  /* phones, landed at Contact: above his head, growing upward */
-  @media (max-width: 819px) { .zb-pw-dock.zb-late:not(.zb-in-hero) .zb-pw-bubble.zb-b2 { top: auto; bottom: 94%; } }
-  @media (max-width: 819px) { .zb-pw-dock.zb-late.zb-in-hero .zb-pw-bubble.zb-b2 { left: 80%; right: auto; top: 22%; bottom: auto; margin: 0; border-radius: 18px 18px 18px 6px; transform-origin: 0 100%; } }
+  @media (max-width: 819px) { .zb-pw-dock.zb-late .zb-pw-bubble.zb-b2, .zb-pw-dock.zb-late.zb-in-hero .zb-pw-bubble.zb-b2 { left: 80%; right: auto; top: 22%; bottom: auto; margin: 0; border-radius: 18px 18px 18px 6px; transform-origin: 0 100%; } }
   .zb-chat { position: fixed; z-index: 5; width: 340px; display: flex; flex-direction: column; color: var(--zb-ink); font: 14px/1.45 system-ui, -apple-system, sans-serif;
     opacity: 0; transform: translateY(10px) scale(.98); pointer-events: none; transition: opacity 300ms var(--zb-ease), transform 300ms var(--zb-ease); }
   .zb-chat.open { opacity: 1; transform: none; pointer-events: auto; }
@@ -357,7 +355,8 @@
         const room = innerWidth - (mobile ? 8 : 170), hd = textBox(host.querySelector('h1, h2, h3')), pp = textBox(host.querySelector('p'));
         if (mobile || !hd) {   // phones: centred in the gap between the logo strip and the Contact heading, bubble above his head
           const q = (hd || host.getBoundingClientRect()), sb = document.querySelector('.zbx-strip'), top = sb ? sb.getBoundingClientRect().bottom : q.top - 170;
-          return [innerWidth / 2 - s / 2, (top + q.top) / 2 - s * 0.46];   // centred in the gap
+          const cx = Math.min(innerWidth / 2, Math.max(s * 0.62 + 4, innerWidth * 0.3));   // left of centre: his Chat bubble sits to his right
+          return [cx - s / 2, (top + q.top) / 2 - s * 0.46];   // in the gap
         }
         if (hd.right + s * 0.75 <= room) return [hd.right - s * 0.12, hd.top + hd.height / 2 - s * 0.5];
         const q = pp || hd; return [Math.min(q.right + 24 - s * 0.22, room - s * 0.8), hd.bottom - s * 0.16];   // under the heading, right of the copy
